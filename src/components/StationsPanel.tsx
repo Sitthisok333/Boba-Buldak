@@ -101,7 +101,7 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
                       <div className="text-[10px] font-bold text-[var(--cafe-ink-soft)] flex items-center gap-1 whitespace-nowrap">
                         {item.recipe.kind === 'boba' ? (
                           <>
-                            <Snowflake className="w-3 h-3 text-sky-500" />
+                            {item.recipe.ice && <Snowflake className="w-3 h-3 text-sky-500" />}
                             {item.madeByName ? `by ${item.madeByName}` : 'Click to serve'}
                           </>
                         ) : item.recipe.kind === 'buldak' ? (
@@ -146,7 +146,7 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
               <button
                 type="button"
                 onClick={() => engine.bobaToggleIce()}
-                disabled={boba.step === 'empty'}
+                disabled={boba.step === 'empty' || boba.step === 'ready'}
                 className={`cafe-chip px-2 py-1 rounded-lg text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-45 ${
                   boba.ice && boba.step !== 'empty' ? 'cafe-chip-active' : ''
                 }`}
@@ -432,6 +432,7 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
                 <div
                   className="flex flex-col items-center justify-center w-full h-full cursor-grab active:cursor-grabbing rounded-lg hover:bg-black/5 select-none touch-none"
                   onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
                     draggingSwirlRef.current = true;
                     lastDragXRef.current = e.clientX;
                     if (buldak.step === 'sauced') engine.buldakSwirl(0.28);
@@ -484,7 +485,7 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
                       <button
                         key={s.id}
                         type="button"
-                        disabled={!unlocked || (buldak.step !== 'drained' && buldak.step !== 'sauced')}
+                        disabled={!unlocked || (buldak.step !== 'drained' && buldak.step !== 'sauced' && buldak.step !== 'swirled')}
                         onClick={() => engine.buldakSelectSauce(s.id)}
                         className={`cafe-chip px-1.5 py-1.5 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-45 ${
                           active ? 'cafe-chip-active' : ''
@@ -647,7 +648,7 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
               <div className="text-[10px] font-extrabold text-[var(--cafe-ink-soft)]">
                 Drop Crispy Snack
               </div>
-              <div className="flex flex-col gap-1.5 flex-1 justify-center">
+              <div className="flex flex-col gap-1 flex-1 justify-center">
                 {SNACKS.map((sn) => {
                   const unlocked = unlockedSnacks.some((u) => u.id === sn.id);
                   return (
@@ -656,11 +657,11 @@ export function StationsPanel({ engine, snap, save }: StationsPanelProps) {
                       type="button"
                       disabled={!unlocked}
                       onClick={() => engine.fryerDropSnack(sn.id)}
-                      className="cafe-chip px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 hover:bg-[var(--cafe-primary)]/25"
+                      className="cafe-chip px-2 py-1 rounded-xl flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 hover:bg-[var(--cafe-primary)]/25"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {unlocked ? (
-                          <SnackSvg snack={sn.id} size={28} />
+                          <SnackSvg snack={sn.id} size={24} />
                         ) : (
                           <Lock className="w-4 h-4 shrink-0 text-[var(--cafe-ink-soft)]" />
                         )}

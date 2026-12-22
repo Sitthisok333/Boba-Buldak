@@ -345,11 +345,13 @@ export async function hostPushRoomSync(
 export async function runCoopTransaction(
   code: string,
   mutator: (room: CoopRoomDoc) => Record<string, unknown> | null
-): Promise<void> {
+): Promise<boolean> {
   const path = `${ROOMS_COL}/${code}`;
   const ref = doc(db, ROOMS_COL, code);
   try {
+    let committed = false;
     await runTransaction(db, async (tx) => {
+      committed = false;
       const snap = await tx.get(ref);
       if (!snap.exists()) return;
       const data = snap.data() as CoopRoomDoc;
@@ -361,7 +363,9 @@ export async function runCoopTransaction(
         seq: (data.seq ?? 0) + 1,
         updatedAt: serverTimestamp(),
       });
+      committed = true;
     });
+    return committed;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

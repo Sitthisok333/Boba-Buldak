@@ -1054,10 +1054,24 @@ function drawMiniRecipeIcon(
     ctx.stroke();
 
     ctx.fillStyle = snack.color;
-    if (recipe.snack === 'fries') {
+    if (recipe.snack === 'classic_fries' || recipe.snack === 'fries') {
       for (const fx of [-4, -1.5, 1, 3.5]) {
         ctx.fillRect(fx, -7, 2.3, 9);
         ctx.strokeRect(fx, -7, 2.3, 9);
+      }
+      if (recipe.snack === 'fries') {
+        // Melted cheese wave on top of Cheese Fries
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.moveTo(-5.2, -3);
+        ctx.quadraticCurveTo(-2, -6.5, 0.5, -2.5);
+        ctx.quadraticCurveTo(3, -6, 6, -3);
+        ctx.lineTo(5, 0);
+        ctx.quadraticCurveTo(2, -1.5, 0, 0.5);
+        ctx.quadraticCurveTo(-3, -1.5, -5.2, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
     } else {
       for (const [bx, by] of [
@@ -1079,11 +1093,11 @@ function shortRecipeTag(recipe: OrderRecipe): string {
   if (recipe.kind === 'boba') {
     const tea = getTea(recipe.tea);
     const sinker = getSinker(recipe.sinker);
-    return `${tea.short} · ${sinker.short}${recipe.ice ? ' ❄' : ''}`;
+    return `${tea.short}·${sinker.short}${recipe.ice ? ' ❄' : ' NoIce'}`;
   }
   if (recipe.kind === 'buldak') {
     const sauce = getSauce(recipe.sauce);
-    const top = recipe.topping === 'none' ? '' : ` · ${getTopping(recipe.topping).short}`;
+    const top = recipe.topping === 'none' ? '' : `·${getTopping(recipe.topping).short}`;
     return `${sauce.short}${top}`;
   }
   return getSnack(recipe.snack).short;
@@ -1517,7 +1531,7 @@ function drawOrderBubble(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const label = shortRecipeTag(slot.recipe);
-    ctx.fillText(label.length > 16 ? `${label.slice(0, 15)}…` : label, ix, by + bubbleH - 17 * scale);
+    ctx.fillText(label, ix, by + bubbleH - 17 * scale, Math.max(40, cellW - 8));
     ctx.restore();
 
     if (slot.served) {

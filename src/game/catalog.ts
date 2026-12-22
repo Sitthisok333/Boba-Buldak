@@ -124,7 +124,8 @@ export interface SnackDef {
 
 export const SNACKS: SnackDef[] = [
   { id: 'popcorn', name: 'Popcorn Chicken', short: 'Popcorn', unlockDay: 4, price: 16, cookSeconds: 5.2, color: '#DF9B47' },
-  { id: 'fries', name: 'Cheese Fries', short: 'Fries', unlockDay: 8, price: 18, cookSeconds: 5.8, color: '#F4C44E' },
+  { id: 'classic_fries', name: 'Crispy Fries', short: 'Fries', unlockDay: 6, price: 15, cookSeconds: 5.0, color: '#F6CE55' },
+  { id: 'fries', name: 'Cheese Fries', short: 'Chz Fries', unlockDay: 8, price: 18, cookSeconds: 5.8, color: '#F4C44E' },
   { id: 'takoyaki', name: 'Takoyaki', short: 'Tako', unlockDay: 10, price: 22, cookSeconds: 6.4, color: '#C87B42' },
 ];
 
@@ -160,7 +161,7 @@ export const CAMPAIGN_DAYS: DayDef[] = Array.from({ length: 15 }, (_, idx) => {
   if (day === 3) unlocks.push('Taro Velvet', 'Melted Cheese', 'Happy Hour');
   if (day === 4) unlocks.push('Popcorn Chicken');
   if (day === 5) unlocks.push('Carbonara Pink', 'Soft-Boiled Egg');
-  if (day === 6) unlocks.push('Uji Matcha', 'Nata Jelly');
+  if (day === 6) unlocks.push('Uji Matcha', 'Nata Jelly', 'Crispy Fries');
   if (day === 7) unlocks.push('2x Nuclear Buldak', 'Seaweed & Sesame');
   if (day === 8) unlocks.push('Cheese Fries');
   if (day === 9) unlocks.push('Strawberry Milk', 'Cheese Foam');

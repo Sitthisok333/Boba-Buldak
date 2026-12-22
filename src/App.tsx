@@ -202,10 +202,16 @@ export default function App() {
       coopRoomCode,
       (room) => {
         if (!room) {
-          setCoopRoom(null);
-          setCoopRoomCode(null);
-          setCoopRole(null);
-          engine.attachCoopHooks(null);
+          const wasPlaying = coopStartedRef.current;
+          if (wasPlaying) {
+            engine.quitToTitle();
+            clearCoopSessionState();
+            setView('title');
+            setModal('coop');
+            setCoopError('The Co-op room was closed by the host.');
+          } else {
+            clearCoopSessionState();
+          }
           return;
         }
         setCoopRoom(room);
@@ -253,7 +259,9 @@ export default function App() {
             onServeAttempt: (customerId, item) => {
               void runCoopTransaction(coopRoomCode, (cur) =>
                 buildCoopServeUpdate(cur, customerId, item, myName, saveRef.current)
-              );
+              ).then((committed) => {
+                if (committed) engine.recordCoopServeStats(item.recipe);
+              });
             },
             onShiftFinish: () => {
               void finishCoopShift(coopRoomCode, myName);
@@ -305,6 +313,8 @@ export default function App() {
             audioRef.current?.starFanfare(earnedStars);
           }
 
+          engine.recordCoopFinishStats(room);
+
           setSummary({
             mode: room.mode,
             day: room.day,
@@ -335,7 +345,7 @@ export default function App() {
     return () => {
       unsubscribe();
     };
-  }, [authReady, authUser, coopRoomCode, coopRole, updateSave]);
+  }, [authReady, authUser, coopRoomCode, coopRole, updateSave, clearCoopSessionState]);
 
   // Start / stop engine RAF loop cleanly
   useEffect(() => {
@@ -344,12 +354,20 @@ export default function App() {
     const audio = audioRef.current!;
 
     const unlockOnce = () => audio.unlock();
+    const handleBlur = () => engine.releaseStuckInputs();
+    const handleVisibility = () => {
+      if (document.hidden) engine.releaseStuckInputs();
+    };
     window.addEventListener('pointerdown', unlockOnce, { once: true });
     window.addEventListener('keydown', unlockOnce, { once: true });
+    window.addEventListener('blur', handleBlur);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
+      window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('visibilitychange', handleVisibility);
       engine.stopLoop();
       audio.destroy();
     };

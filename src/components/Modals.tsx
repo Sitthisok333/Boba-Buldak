@@ -601,7 +601,7 @@ export function RecipesModal({ onClose }: { onClose: () => void }) {
 
         <div>
           <h3 className="font-display font-bold text-base mb-2">Snack Fryer</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {SNACKS.map((sn) => (
               <div key={sn.id} className="cafe-surface rounded-xl p-2 flex items-center gap-2">
                 <SnackSvg snack={sn.id} size={36} />

@@ -240,12 +240,23 @@ export function SnackSvg({ snack, size = 40 }: { snack: SnackId; size?: number }
         strokeLinejoin="round"
       />
       <path d="M15 35 L41 35" stroke="var(--cafe-primary)" strokeWidth="3.5" />
-      {snack === 'fries' ? (
-        <g fill={def.color} stroke="var(--cafe-ink)" strokeWidth="2">
-          <rect x="16" y="11" width="5.5" height="19" rx="1.5" transform="rotate(-10 18 20)" />
-          <rect x="23" y="8" width="5.5" height="22" rx="1.5" />
-          <rect x="30" y="10" width="5.5" height="20" rx="1.5" transform="rotate(8 32 20)" />
-          <rect x="35" y="13" width="5.5" height="17" rx="1.5" transform="rotate(15 37 22)" />
+      {snack === 'classic_fries' || snack === 'fries' ? (
+        <g>
+          <g fill={def.color} stroke="var(--cafe-ink)" strokeWidth="2">
+            <rect x="16" y="11" width="5.5" height="19" rx="1.5" transform="rotate(-10 18 20)" />
+            <rect x="23" y="8" width="5.5" height="22" rx="1.5" />
+            <rect x="30" y="10" width="5.5" height="20" rx="1.5" transform="rotate(8 32 20)" />
+            <rect x="35" y="13" width="5.5" height="17" rx="1.5" transform="rotate(15 37 22)" />
+          </g>
+          {snack === 'fries' && (
+            <path
+              d="M15 16 Q21 12 25 18 Q29 11 34 17 Q38 14 41 18 Q39 24 34 22 Q28 26 23 22 Q18 25 15 16 Z"
+              fill="#F59E0B"
+              stroke="var(--cafe-ink)"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+          )}
         </g>
       ) : snack === 'takoyaki' ? (
         <g stroke="var(--cafe-ink)" strokeWidth="2">

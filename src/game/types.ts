@@ -4,7 +4,7 @@ export type SinkerId = 'tapioca' | 'pudding' | 'nata' | 'cheese_foam';
 export type TeaId = 'okinawa' | 'wintermelon' | 'taro' | 'matcha' | 'strawberry';
 export type SauceId = 'original' | 'carbonara' | 'nuclear';
 export type ToppingId = 'none' | 'cheese' | 'egg' | 'seaweed';
-export type SnackId = 'popcorn' | 'fries' | 'takoyaki';
+export type SnackId = 'popcorn' | 'classic_fries' | 'fries' | 'takoyaki';
 
 export type BackdropId = 'honey' | 'sakura' | 'fairy';
 export type OutfitId = 'sunny' | 'strawberry' | 'chef';

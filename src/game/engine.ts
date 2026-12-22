@@ -5,6 +5,11 @@ import {
   MOCHI_NOTES,
   MOCHI_PROFILE,
   REGULAR_CHARACTERS,
+  SAUCES,
+  SINKERS,
+  SNACKS,
+  TEAS,
+  TOPPINGS,
   YELLOW_SHADES,
   getDayDef,
   getSauce,
@@ -598,10 +603,16 @@ export class BobaBuldakEngine {
     if (!this.isPlaying) return;
     this.isPaused = paused;
     if (paused) {
+      this.releaseStuckInputs();
+    }
+    this.emitSnapshot();
+  }
+
+  public releaseStuckInputs(): void {
+    if (this.boba.pourHolding) {
       this.boba.pourHolding = false;
       this.audio.stopPour();
     }
-    this.emitSnapshot();
   }
 
   public togglePause(): void {
@@ -1060,31 +1071,11 @@ export class BobaBuldakEngine {
 
   private generateOrder(effDay: number, isMochi: boolean, multiChance: number): OrderSlot[] {
     const isEndless = this.mode === 'endless';
-    const unlockedTeas = getUnlocked(
-      ['okinawa', 'wintermelon', 'taro', 'matcha', 'strawberry'].map((id) => getTea(id as TeaId)),
-      effDay,
-      isEndless
-    );
-    const unlockedSinkers = getUnlocked(
-      ['tapioca', 'pudding', 'nata', 'cheese_foam'].map((id) => getSinker(id as SinkerId)),
-      effDay,
-      isEndless
-    );
-    const unlockedSauces = getUnlocked(
-      ['original', 'carbonara', 'nuclear'].map((id) => getSauce(id as SauceId)),
-      effDay,
-      isEndless
-    );
-    const unlockedToppings = getUnlocked(
-      ['none', 'cheese', 'egg', 'seaweed'].map((id) => getTopping(id as ToppingId)),
-      effDay,
-      isEndless
-    );
-    const unlockedSnacks = getUnlocked(
-      ['popcorn', 'fries', 'takoyaki'].map((id) => getSnack(id as SnackId)),
-      effDay,
-      isEndless
-    );
+    const unlockedTeas = getUnlocked(TEAS, effDay, isEndless);
+    const unlockedSinkers = getUnlocked(SINKERS, effDay, isEndless);
+    const unlockedSauces = getUnlocked(SAUCES, effDay, isEndless);
+    const unlockedToppings = getUnlocked(TOPPINGS, effDay, isEndless);
+    const unlockedSnacks = getUnlocked(SNACKS, effDay, isEndless);
 
     const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -1297,9 +1288,21 @@ export class BobaBuldakEngine {
 
   public buldakSelectSauce(sauce: SauceId): void {
     if (!this.isPlaying || this.isPaused) return;
-    if (this.buldak.step !== 'drained' && this.buldak.step !== 'sauced') return;
+    if (
+      this.buldak.step !== 'drained' &&
+      this.buldak.step !== 'sauced' &&
+      this.buldak.step !== 'swirled'
+    ) {
+      return;
+    }
+    const changed = this.buldak.sauce !== sauce;
     this.buldak.sauce = sauce;
-    this.buldak.step = 'sauced';
+    if (this.buldak.step === 'swirled' && changed) {
+      this.buldak.swirlProgress = 0;
+      this.buldak.step = 'sauced';
+    } else if (this.buldak.step === 'drained') {
+      this.buldak.step = 'sauced';
+    }
     const def = getSauce(sauce);
     this.audio.sauceSizzle(def.spiceLevel);
     if (def.spiceLevel >= 3) {
@@ -1366,6 +1369,7 @@ export class BobaBuldakEngine {
     const unlockedCount = this.getSave().upgrades.extraBasket > 0 ? 2 : 1;
     const openBasket = this.baskets.slice(0, unlockedCount).find((b) => b.snack === null);
     if (!openBasket) {
+      this.spawnPopup(this.canvasW * 0.78, this.canvasH - 36, 'Fryer busy!', '#D99B52');
       this.audio.softWrong();
       return;
     }
@@ -1445,6 +1449,40 @@ export class BobaBuldakEngine {
       this.lastWrongTrayId = trayId;
       this.wrongTimer = 0.45;
       this.audio.softWrong();
+
+      let hint = 'No matching order!';
+      const waiting = this.customers.filter((c) => c.leaving === 'none');
+      if (item.recipe.kind === 'boba') {
+        const bobaItem = item.recipe;
+        const iceMismatch = waiting.some((c) =>
+          c.orders.some(
+            (o) =>
+              !o.served &&
+              o.recipe.kind === 'boba' &&
+              o.recipe.tea === bobaItem.tea &&
+              o.recipe.sinker === bobaItem.sinker &&
+              o.recipe.ice !== bobaItem.ice
+          )
+        );
+        if (iceMismatch) {
+          hint = bobaItem.ice ? 'Customer wants No Ice!' : 'Customer wants Ice!';
+        }
+      } else if (item.recipe.kind === 'buldak') {
+        const buldakItem = item.recipe;
+        const topMismatch = waiting.some((c) =>
+          c.orders.some(
+            (o) =>
+              !o.served &&
+              o.recipe.kind === 'buldak' &&
+              o.recipe.sauce === buldakItem.sauce &&
+              o.recipe.topping !== buldakItem.topping
+          )
+        );
+        if (topMismatch) {
+          hint = 'Different topping wanted!';
+        }
+      }
+      this.spawnPopup(this.canvasW / 2, this.canvasH - 38, hint, '#EC4C3B');
       this.emitSnapshot();
       return;
     }
@@ -1627,6 +1665,34 @@ export class BobaBuldakEngine {
     }));
   }
 
+  public recordCoopServeStats(recipe: OrderRecipe): void {
+    if (recipe.kind === 'boba') {
+      this.bumpStat('totalDrinks', 1);
+    } else if (recipe.kind === 'buldak') {
+      this.bumpStat('totalBuldak', 1);
+      if (recipe.sauce === 'nuclear') {
+        this.bumpStat('totalNuclear', 1);
+      }
+    } else {
+      this.bumpStat('totalSnacks', 1);
+    }
+    this.checkMilestones();
+  }
+
+  public recordCoopFinishStats(room: CoopRoomDoc): void {
+    this.updateSave((prev) => ({
+      ...prev,
+      stats: {
+        ...prev.stats,
+        totalCustomersServed: prev.stats.totalCustomersServed + (room.servedCustomers ?? 0),
+        totalFireIce: prev.stats.totalFireIce + (room.fireIceCount ?? 0),
+        totalMochiServed: prev.stats.totalMochiServed + (room.mochiServed ?? 0),
+        maxCombo: Math.max(prev.stats.maxCombo, room.bestStreak ?? 0),
+      },
+    }));
+    this.checkMilestones();
+  }
+
   public checkMilestones(): void {
     const save = this.getSave();
     const newlyUnlocked: typeof MILESTONES = [];
@@ -1754,12 +1820,22 @@ export class BobaBuldakEngine {
           : `${Math.round(this.boba.pourLevel * 100)}%`;
     }
 
+    const save = this.getSave();
+    const antiBurnSec = save.upgrades.antiBurn * 4.5;
+
     if (boilCircleEl) {
       const offset = RING_CIRC * (1 - this.buldak.boilProgress);
       boilCircleEl.style.strokeDashoffset = String(offset);
+      const boilGrace = 8.5 + antiBurnSec;
+      const boilAboutToBurn =
+        this.buldak.step === 'boiling' &&
+        this.buldak.isAlDente &&
+        boilGrace - this.buldak.burnTimer <= 3.0;
       boilCircleEl.style.stroke =
         this.buldak.step === 'burnt'
           ? '#6B4239'
+          : boilAboutToBurn
+          ? '#EC4C3B'
           : this.buldak.isAlDente
           ? '#75BC88'
           : '#F4C44E';
@@ -1777,6 +1853,7 @@ export class BobaBuldakEngine {
           : 'DONE';
     }
 
+    const fryGrace = 10.5 + antiBurnSec;
     for (let i = 0; i < 2; i++) {
       const b = this.baskets[i];
       const circ = basketCircleEls[i];
@@ -1784,7 +1861,14 @@ export class BobaBuldakEngine {
       if (circ) {
         const offset = RING_CIRC * (1 - b.progress);
         circ.style.strokeDashoffset = String(offset);
-        circ.style.stroke = b.burnt ? '#6B4239' : b.ready ? '#75BC88' : '#F4C44E';
+        const fryAboutToBurn = b.ready && !b.burnt && fryGrace - b.burnTimer <= 3.0;
+        circ.style.stroke = b.burnt
+          ? '#6B4239'
+          : fryAboutToBurn
+          ? '#EC4C3B'
+          : b.ready
+          ? '#75BC88'
+          : '#F4C44E';
       }
       if (lbl) {
         lbl.textContent = b.burnt
