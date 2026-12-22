@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "CoopRoom": {
+      "title": "CoopRoom",
+      "description": "Real-time two-player co-op cafe room identified by a 6-character code. Stores no PII (display names only).",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "Unique 6-character uppercase alphanumeric room code."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable Firebase Auth UID of the room host."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Display nickname of the host player (no email)."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the second player, or null while waiting in lobby."
+        },
+        "guestName": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Display nickname of the guest player (no email), or null."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "playing", "finished"],
+          "description": "Room lifecycle status. Finished is terminal."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["campaign", "endless"],
+          "description": "Shift game mode chosen by the host."
+        },
+        "day": {
+          "type": "number",
+          "description": "Selected cafe day (1..15)."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["cozy", "normal", "spicy"],
+          "description": "Selected cafe difficulty preset."
+        },
+        "shiftTimeLeft": {
+          "type": "number",
+          "description": "Remaining shift seconds (campaign countdown or 99999 for endless)."
+        },
+        "happyHourActive": {
+          "type": "boolean",
+          "description": "Whether Happy Hour 2x Fire & Ice bonus is active."
+        },
+        "coinsEarned": {
+          "type": "number",
+          "description": "Shared coins earned during the active co-op shift."
+        },
+        "tipsEarned": {
+          "type": "number",
+          "description": "Shared tips earned during the active co-op shift."
+        },
+        "score": {
+          "type": "number",
+          "description": "Shared score for the active co-op shift."
+        },
+        "streak": {
+          "type": "number",
+          "description": "Current shared combo streak."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Highest shared combo streak in this shift."
+        },
+        "servedCustomers": {
+          "type": "number",
+          "description": "Count of customers served together."
+        },
+        "missedCustomers": {
+          "type": "number",
+          "description": "Count of customers who left before being served."
+        },
+        "fireIceCount": {
+          "type": "number",
+          "description": "Count of Fire & Ice combos triggered together."
+        },
+        "mochiServed": {
+          "type": "number",
+          "description": "Count of Mochi VIP visits completed together."
+        },
+        "customers": {
+          "type": "array",
+          "description": "Bounded list (max 4) of active waiting customers synced between both players."
+        },
+        "tray": {
+          "type": "array",
+          "description": "Bounded list (max 5) of plated items on the shared Serving Tray."
+        },
+        "lastEvent": {
+          "type": "object",
+          "description": "Compact event payload triggering audio cues and celebratory popups on both clients."
+        },
+        "seq": {
+          "type": "number",
+          "description": "Monotonically increasing sync sequence number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last room mutation."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "guestUid",
+        "guestName",
+        "status",
+        "mode",
+        "day",
+        "difficulty",
+        "shiftTimeLeft",
+        "happyHourActive",
+        "coinsEarned",
+        "tipsEarned",
+        "score",
+        "streak",
+        "bestStreak",
+        "servedCustomers",
+        "missedCustomers",
+        "fireIceCount",
+        "mochiServed",
+        "customers",
+        "tray",
+        "seq",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/coopRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/CoopRoom" },
+      "description": "Two-player real-time co-op cafe rooms keyed by 6-character room code."
+    }
+  }
+}

@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid is string;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() >= 1 && val.size() <= maxLen);
+    }
+
+    function isValidLastEvent(data) {
+      return !('lastEvent' in data) || data.lastEvent == null || (
+        data.lastEvent is map
+        && data.lastEvent.keys().hasAll(['id', 'kind', 'text', 'byName'])
+        && data.lastEvent.keys().hasOnly(['id', 'kind', 'text', 'subText', 'byName', 'slotIndex'])
+        && data.lastEvent.id is string && data.lastEvent.id.size() >= 1 && data.lastEvent.id.size() <= 64
+        && data.lastEvent.kind in ['join', 'leave', 'start', 'serve', 'fire_ice', 'vip', 'tray_add', 'tray_drop', 'happy_hour', 'finish']
+        && data.lastEvent.text is string && data.lastEvent.text.size() <= 80
+        && data.lastEvent.byName is string && data.lastEvent.byName.size() >= 1 && data.lastEvent.byName.size() <= 24
+        && (!('subText' in data.lastEvent) || isValidNullableString(data.lastEvent.subText, 64))
+        && (!('slotIndex' in data.lastEvent) || (data.lastEvent.slotIndex is number && data.lastEvent.slotIndex >= 0 && data.lastEvent.slotIndex <= 3))
+      );
+    }
+
+    function isValidCoopRoom(data, roomCode) {
+      return data.keys().hasAll([
+        'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName',
+        'status', 'mode', 'day', 'difficulty', 'shiftTimeLeft',
+        'happyHourActive', 'coinsEarned', 'tipsEarned', 'score',
+        'streak', 'bestStreak', 'servedCustomers', 'missedCustomers',
+        'fireIceCount', 'mochiServed', 'customers', 'tray',
+        'seq', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName',
+        'status', 'mode', 'day', 'difficulty', 'shiftTimeLeft',
+        'happyHourActive', 'coinsEarned', 'tipsEarned', 'score',
+        'streak', 'bestStreak', 'servedCustomers', 'missedCustomers',
+        'fireIceCount', 'mochiServed', 'customers', 'tray',
+        'lastEvent', 'seq', 'createdAt', 'updatedAt'
+      ])
+      && data.roomCode == roomCode
+      && data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 && data.hostUid.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24
+      && isValidNullableString(data.guestUid, 128)
+      && isValidNullableString(data.guestName, 24)
+      && data.status in ['lobby', 'playing', 'finished']
+      && data.mode in ['campaign', 'endless']
+      && data.day is number && data.day >= 1 && data.day <= 15
+      && data.difficulty in ['cozy', 'normal', 'spicy']
+      && data.shiftTimeLeft is number && data.shiftTimeLeft >= 0 && data.shiftTimeLeft <= 100000
+      && data.happyHourActive is bool
+      && data.coinsEarned is number && data.coinsEarned >= 0 && data.coinsEarned <= 10000000
+      && data.tipsEarned is number && data.tipsEarned >= 0 && data.tipsEarned <= 10000000
+      && data.score is number && data.score >= 0 && data.score <= 10000000
+      && data.streak is number && data.streak >= 0 && data.streak <= 100000
+      && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 100000
+      && data.servedCustomers is number && data.servedCustomers >= 0 && data.servedCustomers <= 100000
+      && data.missedCustomers is number && data.missedCustomers >= 0 && data.missedCustomers <= 100000
+      && data.fireIceCount is number && data.fireIceCount >= 0 && data.fireIceCount <= 100000
+      && data.mochiServed is number && data.mochiServed >= 0 && data.mochiServed <= 100000
+      && data.customers is list && data.customers.size() <= 4
+      && (data.customers.size() == 0 || data.customers[0] is map)
+      && data.tray is list && data.tray.size() <= 5
+      && (data.tray.size() == 0 || data.tray[0] is map)
+      && data.seq is number && data.seq >= 0 && data.seq <= 100000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && isValidLastEvent(data);
+    }
+
+    function isHost() {
+      return isVerifiedUser() && existing().hostUid == request.auth.uid;
+    }
+
+    function isGuest() {
+      return isVerifiedUser() && existing().guestUid == request.auth.uid;
+    }
+
+    function isImmutableCorePreserved() {
+      return incoming().roomCode == existing().roomCode
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    match /coopRooms/{roomCode} {
+      // Prevent room-code scraping
+      allow list: if false;
+
+      // Signed-in verified players who know the 6-character room code can fetch/subscribe
+      allow get: if isVerifiedUser() && isValidRoomCode(roomCode);
+
+      // Host creates a new room in 'lobby' status with empty guest slot
+      allow create: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidCoopRoom(incoming(), roomCode)
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == null
+        && incoming().guestName == null
+        && incoming().status == 'lobby'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based updates with strict blueprint validation, terminal lock, and server timestamps
+      allow update: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidCoopRoom(incoming(), roomCode)
+        && isImmutableCorePreserved()
+        && existing().status != 'finished'
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Guest joins an open lobby room
+          (
+            existing().guestUid == null
+            && existing().status == 'lobby'
+            && request.auth.uid != existing().hostUid
+            && incoming().guestUid == request.auth.uid
+            && incoming().guestName is string
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'lastEvent', 'updatedAt'])
+          )
+          // Action 2: Guest leaves before match starts
+          || (
+            isGuest()
+            && existing().status == 'lobby'
+            && incoming().guestUid == null
+            && incoming().guestName == null
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'lastEvent', 'updatedAt'])
+          )
+          // Action 3: Host configures lobby / starts shift / drives live simulation sync
+          || (
+            isHost()
+            && (existing().status == 'lobby' || incoming().status != 'lobby')
+            && incoming().status != 'finished'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'mode', 'day', 'difficulty', 'shiftTimeLeft',
+              'happyHourActive', 'customers', 'tray',
+              'coinsEarned', 'tipsEarned', 'score', 'streak', 'bestStreak',
+              'servedCustomers', 'missedCustomers', 'fireIceCount', 'mochiServed',
+              'lastEvent', 'seq', 'updatedAt'
+            ])
+          )
+          // Action 4: Guest co-op sync (shared tray, serving customers, live score/combos)
+          || (
+            isGuest()
+            && existing().status == 'playing'
+            && incoming().status == 'playing'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'customers', 'tray',
+              'coinsEarned', 'tipsEarned', 'score', 'streak', 'bestStreak',
+              'servedCustomers', 'fireIceCount', 'mochiServed',
+              'lastEvent', 'seq', 'updatedAt'
+            ])
+          )
+          // Action 5: Either participant finishes an active shift (locks terminal state)
+          || (
+            (isHost() || isGuest())
+            && existing().status == 'playing'
+            && incoming().status == 'finished'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastEvent', 'updatedAt'])
+          )
+        );
+
+      // Only the room host can delete their room
+      allow delete: if isHost() && isValidRoomCode(roomCode);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Boba & Buldak",
+  "description": "Madam Caitlin's Cozy Boba & Buldak Cafe — a warm 60 FPS cooking, milktea, and spicy ramen browser game with procedural Web Audio and offline saves.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

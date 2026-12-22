@@ -1,0 +1,240 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --cafe-bg: #fffdf2;
+  --cafe-wall: #fff8dc;
+  --cafe-card: #f9f0d8;
+  --cafe-card-elev: #fffaf0;
+  --cafe-chip: #f3e4c3;
+  --cafe-border: #dcc39a;
+  --cafe-primary: #f4c44e;
+  --cafe-primary-hover: #eab538;
+  --cafe-caramel: #d99b52;
+  --cafe-mint: #75bc88;
+  --cafe-spicy: #ec4c3b;
+  --cafe-ink: #4b342b;
+  --cafe-ink-soft: #7a5c4e;
+  --cafe-shadow: rgba(75, 52, 43, 0.22);
+  --cafe-awning-a: #f4c44e;
+  --cafe-awning-b: #fffdf2;
+  --cafe-btn-text: #4b342b;
+  --cafe-gold: #f59e0b;
+  --cafe-pink: #f4a3bc;
+}
+
+.dark {
+  --cafe-bg: #231922;
+  --cafe-wall: #322430;
+  --cafe-card: #3d2c3a;
+  --cafe-card-elev: #473444;
+  --cafe-chip: #4c3749;
+  --cafe-border: #6a4c62;
+  --cafe-primary: #ff9cb5;
+  --cafe-primary-hover: #ff85a4;
+  --cafe-caramel: #f2b46d;
+  --cafe-mint: #7dd39d;
+  --cafe-spicy: #ff6959;
+  --cafe-ink: #fcefe4;
+  --cafe-ink-soft: #d9bfd1;
+  --cafe-shadow: rgba(14, 8, 14, 0.55);
+  --cafe-awning-a: #ff9cb5;
+  --cafe-awning-b: #3d2c3a;
+  --cafe-btn-text: #2a1826;
+  --cafe-gold: #f5be66;
+  --cafe-pink: #ff9cb5;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif;
+  background-color: var(--cafe-bg);
+  color: var(--cafe-ink);
+  transition: background-color 220ms ease, color 220ms ease;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+.font-display {
+  font-family: 'Fredoka', ui-rounded, system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.cafe-card {
+  background-color: var(--cafe-card);
+  border: 2.5px solid var(--cafe-ink);
+  box-shadow: 0 3px 0 var(--cafe-shadow);
+}
+
+.cafe-surface {
+  background-color: var(--cafe-card-elev);
+  border: 2px solid var(--cafe-border);
+}
+
+.cafe-btn {
+  font-family: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  border: 2.5px solid var(--cafe-ink);
+  box-shadow: 0 3px 0 var(--cafe-shadow);
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.cafe-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--cafe-shadow);
+}
+
+.cafe-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cafe-shadow);
+}
+
+.cafe-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.cafe-btn-primary {
+  background-color: var(--cafe-primary);
+  color: var(--cafe-btn-text);
+}
+
+.cafe-btn-primary:hover:not(:disabled) {
+  background-color: var(--cafe-primary-hover);
+}
+
+.cafe-chip {
+  background-color: var(--cafe-chip);
+  border: 2px solid var(--cafe-border);
+  color: var(--cafe-ink);
+  transition: transform 100ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.cafe-chip:hover:not(:disabled) {
+  border-color: var(--cafe-ink);
+}
+
+.cafe-chip-active {
+  background-color: var(--cafe-primary);
+  border-color: var(--cafe-ink);
+  color: var(--cafe-btn-text);
+  box-shadow: 0 2px 0 var(--cafe-shadow);
+}
+
+.cafe-pill-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.cafe-pill-scroll::-webkit-scrollbar-thumb {
+  background: var(--cafe-border);
+  border-radius: 999px;
+}
+
+@keyframes cafe-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cafe-toast-slide {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.94);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  86% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.96);
+  }
+}
+
+@keyframes cafe-wobble {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-6deg) scale(1.04); }
+  45% { transform: rotate(6deg) scale(1.06); }
+  70% { transform: rotate(-3deg) scale(1.03); }
+}
+
+@keyframes cafe-gacha-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-5px, -2px) rotate(-8deg); }
+  30% { transform: translate(5px, -4px) rotate(8deg); }
+  45% { transform: translate(-5px, 0) rotate(-7deg); }
+  60% { transform: translate(5px, -5px) rotate(7deg); }
+  75% { transform: translate(-3px, -2px) rotate(-4deg); }
+  90% { transform: translate(3px, 0) rotate(3deg); }
+}
+
+@keyframes cafe-capsule-drop {
+  0% { transform: translateY(-34px) scale(0.5); opacity: 0; }
+  45% { transform: translateY(4px) scale(1.12); opacity: 1; }
+  68% { transform: translateY(-8px) scale(0.96); opacity: 1; }
+  85% { transform: translateY(2px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes cafe-happy-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+.animate-cafe-pop {
+  animation: cafe-pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-cafe-toast {
+  animation: cafe-toast-slide 3400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-cafe-wobble {
+  animation: cafe-wobble 380ms ease-in-out;
+}
+
+.animate-gacha-shake {
+  animation: cafe-gacha-shake 650ms ease-in-out;
+}
+
+.animate-capsule-drop {
+  animation: cafe-capsule-drop 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-happy-pulse {
+  animation: cafe-happy-pulse 1100ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cafe-pop,
+  .animate-cafe-toast,
+  .animate-cafe-wobble,
+  .animate-gacha-shake,
+  .animate-capsule-drop,
+  .animate-happy-pulse {
+    animation: none !important;
+  }
+}
