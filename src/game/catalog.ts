@@ -376,10 +376,11 @@ export const YELLOW_SHADES: Array<{ main: string; dark: string }> = [
 ];
 
 export const REGULAR_CHARACTERS: CharacterProfile[] = [
-  // Girls (3)
+  // Girls (3) + Mimi the Ribbon Kitten
   { id: 'mina', name: 'Mina', gender: 'girl', hairColor: '#5B3A2E', outfitShade: '#F6C84C', outfitShadeDark: '#D6A227' },
   { id: 'sora', name: 'Sora', gender: 'girl', hairColor: '#4A312C', outfitShade: '#FFF099', outfitShadeDark: '#E2C95A' },
   { id: 'yuna', name: 'Yuna', gender: 'girl', hairColor: '#6D4334', outfitShade: '#E6AE35', outfitShadeDark: '#B9831B' },
+  { id: 'mimi', name: 'Mimi', gender: 'girl', hairColor: '#FFE680', outfitShade: '#F6C84C', outfitShadeDark: '#F4B41A' },
   // Boys (3)
   { id: 'kenji', name: 'Kenji', gender: 'boy', hairColor: '#452C22', outfitShade: '#F6C84C', outfitShadeDark: '#D6A227' },
   { id: 'leo', name: 'Leo', gender: 'boy', hairColor: '#6E4934', outfitShade: '#FFF099', outfitShadeDark: '#E2C95A' },

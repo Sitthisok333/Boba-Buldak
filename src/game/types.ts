@@ -90,7 +90,7 @@ export interface TrayItem {
 }
 
 export type CustomerGender = 'girl' | 'boy' | 'vip';
-export type CharacterId = 'mina' | 'sora' | 'yuna' | 'kenji' | 'leo' | 'haru' | 'mochi';
+export type CharacterId = 'mina' | 'sora' | 'yuna' | 'mimi' | 'kenji' | 'leo' | 'haru' | 'mochi';
 
 export interface Customer {
   id: string;

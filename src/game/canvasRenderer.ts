@@ -217,6 +217,9 @@ export function drawMochiCharacter(
     ctx.lineWidth = 3;
   }
 
+  // Matching yellow Pochi bow tie (#F4B41A with cream knot #FFF8DC)
+  drawRibbonBow(ctx, 0, 12, 0.72, '#F4B41A', '#FFF8DC', inkColor, false);
+
   // Shiba ears (pointy triangular)
   const earWiggle = Math.sin(time * 3.1) * 0.04;
   for (const side of [-1, 1]) {
@@ -359,6 +362,355 @@ export function drawMochiCharacter(
     ctx.stroke();
     ctx.restore();
   }
+
+  ctx.restore();
+}
+
+function drawHeartShape(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  fill: string,
+  stroke?: string,
+  lineWidth = 2
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.48);
+  ctx.bezierCurveTo(-size * 1.15, -size * 0.22, -size * 0.58, -size * 1.05, 0, -size * 0.26);
+  ctx.bezierCurveTo(size * 0.58, -size * 1.05, size * 1.15, -size * 0.22, 0, size * 0.48);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRibbonBow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  bowColor = '#F4B41A',
+  knotColor = '#FFF8DC',
+  inkColor = '#4B342B',
+  withTails = true
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Optional dangling ribbon tails
+  if (withTails) {
+    ctx.fillStyle = bowColor;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 2, 3);
+      ctx.quadraticCurveTo(side * 10, 14, side * 14, 21);
+      ctx.lineTo(side * 6, 17);
+      ctx.lineTo(side * 2, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Left & right rounded loops
+  ctx.fillStyle = bowColor;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(side * 12, -13, side * 24, -10, side * 22, 1);
+    ctx.bezierCurveTo(side * 21, 12, side * 9, 10, 0, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner crease highlight
+    ctx.strokeStyle = knotColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(side * 7, -1);
+    ctx.lineTo(side * 14, -2);
+    ctx.stroke();
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = 2.6;
+  }
+
+  // Cream center knot (#FFF8DC)
+  ctx.fillStyle = knotColor;
+  roundRectPath(ctx, -6, -6, 12, 12, 4.5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Mimi the Ribbon Kitten — sunny yellow edition:
+ * - Butter-yellow fur (#FFE680)
+ * - Honey-gold cardigan (#F6C84C) with cream polka dots (#FFF8DC)
+ * - Golden-yellow bow (#F4B41A) with cream knot (#FFF8DC)
+ * - Soft pulsing golden aura
+ */
+export function drawMimiCharacter(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  time: number,
+  isBlinking: boolean,
+  spicy: boolean,
+  happy: boolean,
+  inkColor = '#4B342B',
+  withAura = true
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  const bob = Math.sin(time * (happy ? 7.2 : 2.9) + 0.7) * (happy ? 4 : 2);
+  ctx.translate(0, bob);
+
+  // Soft pulsing golden aura behind Mimi
+  if (withAura) {
+    const pulse = 0.88 + 0.12 * Math.sin(time * 2.8);
+    const aura = ctx.createRadialGradient(0, -6, 8, 0, -6, 56 * pulse);
+    aura.addColorStop(0, 'rgba(255, 230, 128, 0.56)');
+    aura.addColorStop(0.55, 'rgba(246, 200, 76, 0.24)');
+    aura.addColorStop(1, 'rgba(246, 200, 76, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -6, 56 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gently wagging butter-yellow kitten tail (#FFE680)
+  ctx.save();
+  const tailSwing = Math.sin(time * (happy ? 7.5 : 3.2)) * 0.18;
+  ctx.translate(22, 32);
+  ctx.rotate(tailSwing);
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 13;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(22, -4, 18, -22);
+  ctx.stroke();
+  ctx.strokeStyle = '#FFE680';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(22, -4, 18, -22);
+  ctx.stroke();
+  ctx.restore();
+
+  // Honey-gold cardigan (#F6C84C) with cream polka dots (#FFF8DC)
+  ctx.fillStyle = '#F6C84C';
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-32, 42);
+  ctx.quadraticCurveTo(-34, 12, -18, 6);
+  ctx.lineTo(18, 6);
+  ctx.quadraticCurveTo(34, 12, 32, 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream polka dots clipped nicely inside the cardigan
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-31, 41);
+  ctx.quadraticCurveTo(-33, 13, -17, 7);
+  ctx.lineTo(17, 7);
+  ctx.quadraticCurveTo(33, 13, 31, 41);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = '#FFF8DC';
+  for (const [dx, dy, dr] of [
+    [-20, 17, 3.1],
+    [-10, 27, 3.0],
+    [-22, 34, 2.8],
+    [12, 16, 3.1],
+    [22, 26, 3.0],
+    [11, 35, 2.8],
+    [23, 38, 2.5],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Cream cardigan placket & scalloped collar (#FFF8DC)
+  ctx.fillStyle = '#FFF8DC';
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 9, 14, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.lineTo(0, 41);
+  ctx.stroke();
+  // Tiny golden buttons
+  ctx.fillStyle = '#F4B41A';
+  for (const by of [21, 30]) {
+    ctx.beginPath();
+    ctx.arc(0, by, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Mini matching yellow bow charm at cardigan collar
+  drawRibbonBow(ctx, 0, 13, 0.56, '#F4B41A', '#FFF8DC', inkColor, false);
+
+  // Pointy butter-yellow kitten ears (#FFE680)
+  const earWiggle = Math.sin(time * 3.5 + 1.1) * 0.045;
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 3;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 20, -32);
+    ctx.rotate(side * (0.24 + earWiggle));
+    ctx.fillStyle = '#FFE680';
+    ctx.beginPath();
+    ctx.moveTo(-11, 11);
+    ctx.quadraticCurveTo(-1, -18, 12, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cream inner ear (#FFF8DC)
+    ctx.fillStyle = '#FFF8DC';
+    ctx.beginPath();
+    ctx.moveTo(-5.5, 7.5);
+    ctx.quadraticCurveTo(0, -8.5, 6, 7.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Chubby butter-yellow kitten head (#FFE680)
+  ctx.fillStyle = '#FFE680';
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, -14, 32, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Soft cream muzzle pad (#FFF8DC)
+  ctx.fillStyle = '#FFF8DC';
+  ctx.beginPath();
+  ctx.ellipse(0, -4, 15, 9.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Forehead sunny cream fluff tuft
+  ctx.fillStyle = '#FFF8DC';
+  ctx.beginPath();
+  ctx.ellipse(-5, -33, 4.5, 3, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(5, -33, 4.5, 3, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rosy blush cheeks
+  ctx.fillStyle = spicy ? 'rgba(236, 76, 59, 0.56)' : 'rgba(244, 143, 177, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(-18, -6, 6, 3.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(18, -6, 6, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Delicate cocoa whiskers
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * 22, -9);
+    ctx.lineTo(side * 33, -11);
+    ctx.moveTo(side * 22, -5);
+    ctx.lineTo(side * 32, -3);
+    ctx.stroke();
+  }
+
+  // Eyes: spicy > <, happy/blink arches, or sparkling kitten eyes
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 2.6;
+  if (spicy) {
+    ctx.beginPath();
+    ctx.moveTo(-16, -16);
+    ctx.lineTo(-9, -13);
+    ctx.lineTo(-16, -10);
+    ctx.moveTo(16, -16);
+    ctx.lineTo(9, -13);
+    ctx.lineTo(16, -10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#8AD4F5';
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(25, -24);
+    ctx.quadraticCurveTo(31, -14, 25, -12);
+    ctx.quadraticCurveTo(19, -14, 25, -24);
+    ctx.fill();
+    ctx.stroke();
+  } else if (happy || isBlinking) {
+    ctx.beginPath();
+    ctx.arc(-12, -12.5, 4.8, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(12, -12.5, 4.8, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = inkColor;
+    ctx.beginPath();
+    ctx.arc(-12, -13, 3.8, 0, Math.PI * 2);
+    ctx.arc(12, -13, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-13.3, -14.3, 1.4, 0, Math.PI * 2);
+    ctx.arc(10.7, -14.3, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute nose & :3 kitten smile
+  ctx.fillStyle = '#E58A9B';
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, -8, 3.4, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -5.8);
+  ctx.quadraticCurveTo(-3.6, -1.2, -6.5, -3.5);
+  ctx.moveTo(0, -5.8);
+  ctx.quadraticCurveTo(3.6, -1.2, 6.5, -3.5);
+  ctx.stroke();
+
+  // Signature golden-yellow ear ribbon bow (#F4B41A) with cream knot (#FFF8DC)
+  ctx.save();
+  ctx.translate(18, -32);
+  ctx.rotate(0.28);
+  drawRibbonBow(ctx, 0, 0, 0.85, '#F4B41A', '#FFF8DC', inkColor, true);
+  ctx.restore();
 
   ctx.restore();
 }
@@ -881,9 +1233,12 @@ export function renderCafeScene(
   ctx.fillRect(width * 0.04, shelfY, width * 0.92, 9);
   ctx.strokeRect(width * 0.04, shelfY, width * 0.92, 9);
 
-  // Tiny potted plant & boba jar on shelf ends
+  // Tiny potted plant & Ribbon Cafe yellow bow accents on shelf ends
   drawTinyPlant(ctx, width * 0.075, shelfY, pal.ink);
   drawTinyPlant(ctx, width * 0.925, shelfY, pal.ink);
+  drawRibbonBow(ctx, width * 0.145, shelfY - 4, 0.52, '#F4B41A', '#FFF8DC', pal.ink, false);
+  drawRibbonBow(ctx, width * 0.855, shelfY - 4, 0.52, '#F4B41A', '#FFF8DC', pal.ink, false);
+  drawHeartShape(ctx, width * 0.5, height * 0.12 + Math.sin(state.time * 2.2) * 3, 6.5, '#FFE680', pal.ink, 1.4);
 
   // 4. Customers row (up to 4 slots evenly spaced)
   const counterY = height * 0.78;
@@ -930,6 +1285,19 @@ export function renderCafeScene(
         customer.spicyTimer > 0,
         customer.happyTimer > 0,
         pal.ink
+      );
+    } else if (customer.characterId === 'mimi') {
+      drawMimiCharacter(
+        ctx,
+        cx,
+        cy,
+        charScale,
+        state.time,
+        customer.isBlinking,
+        customer.spicyTimer > 0,
+        customer.happyTimer > 0,
+        pal.ink,
+        true
       );
     } else {
       drawRegularChibi(ctx, customer, cx, cy, charScale, state.time, pal.ink);
@@ -1256,8 +1624,11 @@ function drawMiniStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: nu
 
 /**
  * Illustrated storefront centerpiece for the Title Screen:
+ * Unobstructed 4-hero lineup across the counter:
  * - Warm honey-caramel milktea cup (#E8B878) with glossy dark pearls
- * - Mochi VIP in his sunny honey-yellow hoodie (#F6C84C) (or equipped outfit)
+ * - Mimi the Ribbon Kitten (sunny yellow #FFE680, honey-gold polka-dot cardigan #F6C84C, golden bow #F4B41A / #FFF8DC, golden aura)
+ * - Soft golden glow + floating heart between Mimi and Mochi
+ * - Mochi VIP in sunny honey hoodie (or equipped outfit) with matching yellow Pochi bow tie
  * - Buldak bowl with cream/terracotta ceramic rim (#E07A5F)
  */
 export function renderTitleStorefront(
@@ -1271,17 +1642,17 @@ export function renderTitleStorefront(
 ): void {
   const pal = getPalette(nightMode, backdrop);
 
-  // Warm radial backdrop glow
+  // Warm wall backdrop
   ctx.fillStyle = pal.wallTop;
   ctx.fillRect(0, 0, width, height);
 
-  const glow = ctx.createRadialGradient(width / 2, height * 0.46, 20, width / 2, height * 0.46, width * 0.5);
-  glow.addColorStop(0, nightMode ? 'rgba(255, 156, 181, 0.22)' : 'rgba(244, 196, 78, 0.34)');
+  const glow = ctx.createRadialGradient(width / 2, height * 0.45, 20, width / 2, height * 0.45, width * 0.52);
+  glow.addColorStop(0, nightMode ? 'rgba(255, 214, 128, 0.24)' : 'rgba(255, 230, 128, 0.42)');
   glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  // Wooden cafe counter ledge
+  // Wooden cafe counter ledge positioned cleanly so ears/bows/steam never clip
   const counterY = height * 0.78;
   ctx.fillStyle = pal.counterTop;
   ctx.strokeStyle = pal.ink;
@@ -1290,41 +1661,68 @@ export function renderTitleStorefront(
   ctx.strokeRect(-2, counterY, width + 4, 16);
   ctx.fillStyle = pal.counterFront;
   ctx.fillRect(0, counterY + 16, width, height - counterY);
+  ctx.fillStyle = pal.counterTrim;
+  ctx.fillRect(0, counterY + 22, width, 5);
 
-  // Gentle ambient sparkles or sakura petals
-  for (let i = 0; i < 8; i++) {
-    const px = ((i * 97 + time * (backdrop === 'sakura' ? 22 : 8)) % (width + 40)) - 20;
-    const py = ((i * 43 + Math.sin(time * 1.4 + i) * 18) % (counterY - 30)) + 20;
+  // Gentle ambient sparkles, golden hearts, or sakura petals
+  for (let i = 0; i < 10; i++) {
+    const px = ((i * 89 + time * (backdrop === 'sakura' ? 22 : 9)) % (width + 40)) - 20;
+    const py = ((i * 41 + Math.sin(time * 1.45 + i) * 16) % Math.max(60, counterY - 40)) + 18;
     if (backdrop === 'sakura') {
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(time + i);
-      ctx.fillStyle = '#F7B7C8';
+      ctx.fillStyle = i % 3 === 0 ? '#FFE680' : '#F7B7C8';
       ctx.beginPath();
       ctx.ellipse(0, 0, 6, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (i % 3 === 0) {
+      drawHeartShape(ctx, px, py, 5.2, '#FFE680', nightMode ? '#F6C84C' : '#F4B41A', 1.1);
     } else {
-      const s = 3 + 2.5 * Math.sin(time * 3 + i * 1.4);
-      drawMiniStar(ctx, px, py, Math.max(1.5, s), nightMode ? '#FF9CB5' : '#F4C44E');
+      const st = 2.8 + 2.2 * Math.sin(time * 3 + i * 1.4);
+      drawMiniStar(ctx, px, py, Math.max(1.5, st), nightMode ? '#FFE680' : '#F4B41A');
     }
   }
 
-  const cx = width / 2;
-  const s = Math.min(1.05, Math.max(0.75, width / 560));
+  // Ribbon Cafe top corner yellow bows & mini bunting
+  drawRibbonBow(ctx, 28, 22, 0.72, '#F4B41A', '#FFF8DC', pal.ink, true);
+  drawRibbonBow(ctx, width - 28, 22, 0.72, '#F4B41A', '#FFF8DC', pal.ink, true);
 
-  // Left hero prop: Warm honey-caramel milktea cup (#E8B878) with glossy dark pearls
+  // Responsive scale ensuring all 4 heroes + steam + bows fit cleanly inside canvas bounds
+  const s = Math.min(1.06, Math.max(0.68, Math.min(width / 660, height / 235)));
+  const cx = width / 2;
+
+  const bobaX = cx - 220 * s;
+  const mimiX = cx - 80 * s;
+  const mochiX = cx + 82 * s;
+  const buldakX = cx + 224 * s;
+
+  // Soft golden glow strictly between Mimi and Mochi
+  const duoMidX = (mimiX + mochiX) / 2;
+  const duoMidY = counterY - 56 * s;
+  const duoPulse = 0.9 + 0.1 * Math.sin(time * 2.5);
+  const duoGlow = ctx.createRadialGradient(duoMidX, duoMidY, 6, duoMidX, duoMidY, 92 * s * duoPulse);
+  duoGlow.addColorStop(0, nightMode ? 'rgba(255, 230, 128, 0.48)' : 'rgba(255, 230, 128, 0.68)');
+  duoGlow.addColorStop(0.5, 'rgba(246, 200, 76, 0.24)');
+  duoGlow.addColorStop(1, 'rgba(246, 200, 76, 0)');
+  ctx.fillStyle = duoGlow;
+  ctx.beginPath();
+  ctx.ellipse(duoMidX, duoMidY, 98 * s * duoPulse, 76 * s * duoPulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 1. Left hero prop: Warm honey-caramel milktea cup (#E8B878) with glossy dark pearls
   ctx.save();
-  ctx.translate(cx - 140 * s, counterY - 52 * s + Math.sin(time * 2.1) * 3);
-  ctx.scale(s, s);
+  ctx.translate(bobaX, counterY - 46 * s + Math.sin(time * 2.1) * 3);
+  ctx.scale(s * 0.95, s * 0.95);
   ctx.strokeStyle = '#4B342B';
   ctx.lineWidth = 3.2;
 
   // Wide straw
   ctx.fillStyle = '#EC4C3B';
   ctx.beginPath();
-  ctx.moveTo(4, -76);
-  ctx.lineTo(15, -76);
+  ctx.moveTo(4, -74);
+  ctx.lineTo(15, -74);
   ctx.lineTo(6, -12);
   ctx.lineTo(-5, -12);
   ctx.closePath();
@@ -1383,34 +1781,63 @@ export function renderTitleStorefront(
   ctx.ellipse(0, -34, 38, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Tiny sunny yellow Ribbon Cafe straw bow
+  drawRibbonBow(ctx, 1, -24, 0.48, '#F4B41A', '#FFF8DC', '#4B342B', false);
   ctx.restore();
 
-  // Center hero: Mochi VIP in Sunny Honey hoodie (#F6C84C) or equipped outfit
+  // 2. Center-left hero: Mimi the Ribbon Kitten (sunny yellow palette + golden aura)
+  drawMimiCharacter(
+    ctx,
+    mimiX,
+    counterY - 40 * s,
+    s * 1.12,
+    time,
+    Math.sin(time * 0.85 + 1.2) > 0.96,
+    false,
+    false,
+    pal.ink,
+    true
+  );
+
+  // 3. Center-right hero: Mochi VIP with matching yellow Pochi bow tie
   drawMochiCharacter(
     ctx,
-    cx,
+    mochiX,
     counterY - 40 * s,
-    s * 1.18,
+    s * 1.12,
     mochiOutfit,
-    time,
+    time + 0.5,
     Math.sin(time * 0.9) > 0.96,
     false,
     false,
     pal.ink
   );
 
-  // Right hero prop: Buldak bowl with cream/terracotta ceramic rim (#E07A5F)
+  // Floating golden heart gently bobbing between Mimi and Mochi
+  const heartY = counterY - 102 * s + Math.sin(time * 2.8) * 5.5;
+  const heartScale = 1 + 0.08 * Math.sin(time * 3.6);
   ctx.save();
-  ctx.translate(cx + 144 * s, counterY - 12 * s + Math.sin(time * 2.1 + 1.2) * 3);
-  ctx.scale(s, s);
+  ctx.translate(duoMidX, heartY);
+  ctx.scale(heartScale, heartScale);
+  drawHeartShape(ctx, 0, 0, 15 * s, '#F6C84C', pal.ink, 2.4);
+  drawHeartShape(ctx, 0, -1 * s, 9 * s, '#FFE680');
+  ctx.restore();
+  drawMiniStar(ctx, duoMidX - 18 * s, heartY - 10 * s, 4 * s, '#F4B41A');
+  drawMiniStar(ctx, duoMidX + 18 * s, heartY - 4 * s, 3.2 * s, '#FFF8DC');
+
+  // 4. Right hero prop: Buldak bowl with cream/terracotta ceramic rim (#E07A5F)
+  ctx.save();
+  ctx.translate(buldakX, counterY - 14 * s + Math.sin(time * 2.1 + 1.2) * 3);
+  ctx.scale(s * 0.95, s * 0.95);
 
   // Rising steam curls
   for (let i = -1; i <= 1; i++) {
-    const sy = -46 - ((time * 22 + (i + 1) * 14) % 34);
+    const sy = -46 - ((time * 22 + (i + 1) * 14) % 30);
     const sx = i * 16 + Math.sin(time * 3 + i) * 5;
-    const sa = 1 - ((sy + 46) / -34);
+    const sa = 1 - (sy + 46) / -30;
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(0.65, sa));
+    ctx.globalAlpha = Math.max(0, Math.min(0.68, sa));
     ctx.strokeStyle = nightMode ? '#FCEFE4' : '#FFFDF2';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
@@ -1466,6 +1893,7 @@ export function renderTitleStorefront(
   ctx.beginPath();
   ctx.arc(14, -20, 4.2, 0, Math.PI * 2);
   ctx.fill();
+
   // Chopsticks leaning on rim
   ctx.strokeStyle = '#D99B52';
   ctx.lineWidth = 4;
@@ -1477,4 +1905,9 @@ export function renderTitleStorefront(
   ctx.stroke();
 
   ctx.restore();
+
+  // Tiny yellow Ribbon Cafe bows decorating the counter front
+  drawRibbonBow(ctx, bobaX, counterY + 25, 0.45, '#F4B41A', '#FFF8DC', pal.ink, false);
+  drawRibbonBow(ctx, duoMidX, counterY + 25, 0.5, '#F4B41A', '#FFF8DC', pal.ink, false);
+  drawRibbonBow(ctx, buldakX, counterY + 25, 0.45, '#F4B41A', '#FFF8DC', pal.ink, false);
 }

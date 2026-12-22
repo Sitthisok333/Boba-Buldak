@@ -630,74 +630,80 @@ export default function App() {
           {/* Full-width scalloped cafe awning */}
           <Awning />
 
-          <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 max-w-4xl w-full mx-auto gap-4">
-            {/* Compact utility toggles */}
-            <div className="w-full flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 text-xs font-extrabold text-[var(--cafe-ink-soft)] tabular-nums">
-                <span className="flex items-center gap-1 text-[var(--cafe-ink)]">
-                  <Coins className="w-4 h-4 text-[#D99B52]" /> {save.coins}
-                </span>
-                <span>·</span>
-                <span>{totalStars}/45 ★</span>
-                <span>·</span>
-                <span>{save.milestonesClaimed.length}/{MILESTONES.length} badges</span>
+          <div className="flex-1 flex flex-col items-center justify-between px-4 py-3 max-w-5xl w-full mx-auto gap-3">
+            {/* Top group: Utility toggles + Cafe Title Badge */}
+            <div className="w-full flex flex-col items-center gap-2 shrink-0">
+              <div className="w-full flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-xs font-extrabold text-[var(--cafe-ink-soft)] tabular-nums">
+                  <span className="flex items-center gap-1 text-[var(--cafe-ink)]">
+                    <Coins className="w-4 h-4 text-[#D99B52]" /> {save.coins}
+                  </span>
+                  <span>·</span>
+                  <span>{totalStars}/45 ★</span>
+                  <span>·</span>
+                  <span>{save.milestonesClaimed.length}/{MILESTONES.length} badges</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleMusic}
+                    className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    aria-label="Toggle music"
+                  >
+                    <Music className="w-3.5 h-3.5" />
+                    {save.musicMuted ? 'Off' : 'On'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSfx}
+                    className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    aria-label="Toggle sound effects"
+                  >
+                    {save.sfxMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    SFX
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleNight}
+                    className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    aria-label="Toggle Night Mode"
+                  >
+                    {save.nightMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                    {save.nightMode ? 'Day' : 'Night'}
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={toggleMusic}
-                  className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  aria-label="Toggle music"
-                >
-                  <Music className="w-3.5 h-3.5" />
-                  {save.musicMuted ? 'Off' : 'On'}
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleSfx}
-                  className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  aria-label="Toggle sound effects"
-                >
-                  {save.sfxMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                  SFX
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleNight}
-                  className="cafe-chip px-2.5 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  aria-label="Toggle Night Mode"
-                >
-                  {save.nightMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                  {save.nightMode ? 'Day' : 'Night'}
-                </button>
+
+              {/* Cafe Title + Dedication Subtitle */}
+              <div className="text-center pt-0.5">
+                <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none text-[var(--cafe-ink)]">
+                  Boba &amp; Buldak
+                </h1>
+                <p className="font-display font-semibold text-base sm:text-lg lg:text-xl text-[var(--cafe-caramel)] mt-1">
+                  Madam Caitlin&apos;s Cozy Boba &amp; Buldak Cafe 💛
+                </p>
               </div>
             </div>
 
-            {/* Cafe Title + Dedication Subtitle */}
-            <div className="text-center">
-              <h1 className="font-display font-bold text-5xl sm:text-6xl tracking-tight leading-none text-[var(--cafe-ink)]">
-                Boba &amp; Buldak
-              </h1>
-              <p className="font-display font-semibold text-lg sm:text-xl text-[var(--cafe-caramel)] mt-1.5">
-                Madam Caitlin&apos;s Cozy Boba &amp; Buldak Cafe 💛
-              </p>
-            </div>
-
-            {/* Illustrated Storefront Artwork Canvas */}
-            <div className="w-full max-w-[660px] h-[220px] sm:h-[250px] rounded-3xl overflow-hidden border-[3px] border-[var(--cafe-ink)] shadow-[0_5px_0_var(--cafe-shadow)]">
-              <canvas ref={titleCanvasRef} className="w-full h-full block" />
-            </div>
-
-            {/* Persisted Difficulty Selector */}
-            <div className="text-center">
-              <div className="text-[11px] font-extrabold text-[var(--cafe-ink-soft)] mb-1.5">
-                Difficulty · {DIFFICULTIES[save.difficulty].tagline}
+            {/* Dedicated unobstructed character showcase strictly between title badge and bottom menu buttons */}
+            <div className="flex-1 min-h-[210px] max-h-[340px] w-full max-w-[780px] flex items-center justify-center my-1">
+              <div className="w-full h-full min-h-[210px] rounded-3xl overflow-hidden border-[3px] border-[var(--cafe-ink)] shadow-[0_5px_0_var(--cafe-shadow)] bg-[var(--cafe-card-elev)]">
+                <canvas ref={titleCanvasRef} className="w-full h-full block" />
               </div>
-              <DifficultyPicker value={save.difficulty} onChange={setDifficulty} />
             </div>
 
-            {/* Primary Play Actions */}
-            <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+            {/* Bottom Menu Group */}
+            <div className="w-full flex flex-col items-center gap-2.5 shrink-0 pb-1">
+              {/* Persisted Difficulty Selector */}
+              <div className="text-center">
+                <div className="text-[11px] font-extrabold text-[var(--cafe-ink-soft)] mb-1.5">
+                  Difficulty · {DIFFICULTIES[save.difficulty].tagline}
+                </div>
+                <DifficultyPicker value={save.difficulty} onChange={setDifficulty} />
+              </div>
+
+              {/* Primary Play Actions */}
+              <div className="flex flex-wrap items-center justify-center gap-3 mt-0.5">
               <button
                 type="button"
                 onClick={() => setModal('day_select')}
@@ -758,6 +764,7 @@ export default function App() {
               >
                 <Award className="w-4 h-4" /> Milestones
               </button>
+            </div>
             </div>
           </div>
         </div>
