@@ -1253,8 +1253,9 @@ export function renderCafeScene(
     let slideOffset = (1 - customer.entering) * 70;
     let alpha = Math.min(1, customer.entering * 1.4);
     if (customer.leaving !== 'none') {
-      slideOffset = customer.leaveTimer * 95;
-      alpha = Math.max(0, 1 - customer.leaveTimer * 1.5);
+      const leaveProgress = Math.max(0, customer.leaveTimer);
+      slideOffset = leaveProgress * 95;
+      alpha = Math.max(0, 1 - leaveProgress * 1.5);
     }
 
     const cx = baseSlotX + (customer.slotIndex % 2 === 0 ? -slideOffset * 0.5 : slideOffset * 0.5);

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { getSauce, getSinker, getSnack, getTea, getTopping } from '../game/catalog';
 import type { OrderRecipe, SauceId, SinkerId, SnackId, TeaId, ToppingId } from '../game/types';
 
@@ -18,6 +19,7 @@ export function BobaCupSvg({
   fillLevel?: number;
   size?: number;
 }) {
+  const clipId = `cup-${useId()}`;
   const teaDef = tea ? getTea(tea) : null;
   const sinkerDef = sinker ? getSinker(sinker) : null;
   const clampedFill = Math.max(0, Math.min(1, fillLevel));
@@ -38,7 +40,7 @@ export function BobaCupSvg({
 
       {/* Cup glass outline clip */}
       <defs>
-        <clipPath id={`cup-${tea ?? 'empty'}-${size}`}>
+        <clipPath id={clipId}>
           <path d="M16 20 L48 20 L43 58 Q32 61 21 58 Z" />
         </clipPath>
       </defs>
@@ -53,7 +55,7 @@ export function BobaCupSvg({
       />
 
       {/* Liquid inside */}
-      <g clipPath={`url(#cup-${tea ?? 'empty'}-${size})`}>
+      <g clipPath={`url(#${clipId})`}>
         {teaDef && clampedFill > 0.02 && (
           <>
             <rect x="14" y={liquidTop} width="36" height={62 - liquidTop} fill={teaDef.color} />

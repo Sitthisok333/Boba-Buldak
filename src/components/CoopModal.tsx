@@ -253,7 +253,11 @@ export function CoopModal({
               </div>
 
               <div className="flex gap-2.5">
-                {isHost ? (
+                {room.status === 'finished' ? (
+                  <div className="cafe-surface flex-1 py-2.5 px-3 rounded-2xl text-xs font-extrabold text-center text-[var(--cafe-ink-soft)]">
+                    This Co-op shift has already finished! Leave to start a new room.
+                  </div>
+                ) : isHost ? (
                   <button
                     type="button"
                     disabled={busy}
@@ -274,7 +278,7 @@ export function CoopModal({
                   onClick={onLeaveRoom}
                   className="cafe-chip px-4 py-2.5 rounded-2xl text-xs font-extrabold cursor-pointer"
                 >
-                  {isHost ? 'Close Room' : 'Leave'}
+                  {room.status === 'finished' ? 'New Room' : isHost ? 'Close Room' : 'Leave'}
                 </button>
               </div>
             </div>

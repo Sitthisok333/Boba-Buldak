@@ -154,6 +154,10 @@ export async function joinCoopRoom(
     ) {
       throw error;
     }
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.toLowerCase().includes('missing or insufficient permissions')) {
+      throw new Error(`Room ${code} is not open to join (already started, full, or closed).`);
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -257,27 +261,83 @@ export async function hostPushRoomSync(
     happyHourActive: boolean;
     customers: Customer[];
     missedCustomers: number;
-    streak: number;
+    streakReset: boolean;
     lastEvent: CoopLastEvent;
   }>,
-  nextSeq: number
+  _nextSeq: number
 ): Promise<void> {
-  const path = `${ROOMS_COL}/${code}`;
-  const clean: Record<string, unknown> = {
-    seq: nextSeq,
-    updatedAt: serverTimestamp(),
-  };
-  if (patch.shiftTimeLeft !== undefined) clean.shiftTimeLeft = Math.max(0, Math.min(100000, patch.shiftTimeLeft));
-  if (patch.happyHourActive !== undefined) clean.happyHourActive = patch.happyHourActive;
-  if (patch.customers !== undefined) clean.customers = stripCustomersForFirestore(patch.customers);
-  if (patch.missedCustomers !== undefined) clean.missedCustomers = patch.missedCustomers;
-  if (patch.streak !== undefined) clean.streak = patch.streak;
-  if (patch.lastEvent !== undefined) clean.lastEvent = patch.lastEvent;
+  void _nextSeq;
+  const ref = doc(db, ROOMS_COL, code);
 
   try {
-    await updateDoc(doc(db, ROOMS_COL, code), clean);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return;
+      const cur = snap.data() as CoopRoomDoc;
+      if (cur.status !== 'playing') return;
+
+      const clean: Record<string, unknown> = {
+        seq: (cur.seq ?? 0) + 1,
+        updatedAt: serverTimestamp(),
+      };
+      if (patch.shiftTimeLeft !== undefined) {
+        clean.shiftTimeLeft = Math.max(0, Math.min(100000, patch.shiftTimeLeft));
+      }
+      if (patch.happyHourActive !== undefined) {
+        clean.happyHourActive = patch.happyHourActive;
+      }
+      if (patch.customers !== undefined) {
+        // Merge Host's authoritative spawns/patience/sigh-leaves with any concurrent Guest serves!
+        const serverMap = new Map((cur.customers ?? []).map((c) => [c.id, c]));
+        const merged: Customer[] = [];
+        for (const hc of patch.customers) {
+          const sc = serverMap.get(hc.id);
+          if (!sc) {
+            merged.push(hc);
+            continue;
+          }
+          // If server already marked customer happy/leaving from a serve, preserve server state
+          if (sc.leaving === 'happy') {
+            merged.push(sc);
+            continue;
+          }
+          const serverServedIds = new Set(sc.orders.filter((o) => o.served).map((o) => o.id));
+          const mergedOrders = hc.orders.map((ho) => {
+            const so = sc.orders.find((o) => o.id === ho.id);
+            if (so && so.served && !ho.served) return so;
+            return ho;
+          });
+          const newlyServedOnServer =
+            serverServedIds.size > hc.orders.filter((o) => o.served).length;
+          merged.push({
+            ...hc,
+            orders: mergedOrders,
+            patience: newlyServedOnServer ? Math.max(hc.patience, sc.patience) : hc.patience,
+            leaving: newlyServedOnServer ? sc.leaving : hc.leaving,
+            leaveTimer: newlyServedOnServer ? sc.leaveTimer : hc.leaveTimer,
+            lastServedKind: sc.lastServedKind ?? hc.lastServedKind,
+            lastServedAt: sc.lastServedAt ?? hc.lastServedAt,
+            fireIceAwarded: sc.fireIceAwarded || hc.fireIceAwarded,
+            spicyTimer: Math.max(hc.spicyTimer, sc.spicyTimer),
+            happyTimer: Math.max(hc.happyTimer, sc.happyTimer),
+          });
+        }
+        clean.customers = stripCustomersForFirestore(merged);
+      }
+      if (patch.missedCustomers !== undefined) {
+        clean.missedCustomers = Math.max(cur.missedCustomers ?? 0, patch.missedCustomers);
+      }
+      if (patch.streakReset) {
+        clean.streak = 0;
+      }
+      if (patch.lastEvent !== undefined) {
+        clean.lastEvent = patch.lastEvent;
+      }
+
+      tx.update(ref, clean);
+    });
   } catch (error) {
-    // Softly log permission errors on finished/deleted room transitions
+    // Softly log errors on finished/deleted room transitions
     console.warn('Co-op host sync skipped:', error instanceof Error ? error.message : String(error));
   }
 }

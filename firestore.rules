@@ -64,7 +64,7 @@ service cloud.firestore {
       && data.roomCode == roomCode
       && data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 && data.hostUid.matches('^[a-zA-Z0-9_\\-]+$')
       && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24
-      && isValidNullableString(data.guestUid, 128)
+      && (data.guestUid == null || (data.guestUid is string && data.guestUid.size() >= 1 && data.guestUid.size() <= 128 && data.guestUid.matches('^[a-zA-Z0-9_\\-]+$')))
       && isValidNullableString(data.guestName, 24)
       && data.status in ['lobby', 'playing', 'finished']
       && data.mode in ['campaign', 'endless']
@@ -109,8 +109,15 @@ service cloud.firestore {
       // Prevent room-code scraping
       allow list: if false;
 
-      // Signed-in verified players who know the 6-character room code can fetch/subscribe
-      allow get: if isVerifiedUser() && isValidRoomCode(roomCode);
+      // Signed-in verified users can read open lobby rooms or rooms they participate in
+      allow get: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && (
+          resource == null
+          || existing().status == 'lobby'
+          || existing().hostUid == request.auth.uid
+          || existing().guestUid == request.auth.uid
+        );
 
       // Host creates a new room in 'lobby' status with empty guest slot
       allow create: if isVerifiedUser()
@@ -120,6 +127,7 @@ service cloud.firestore {
         && incoming().guestUid == null
         && incoming().guestName == null
         && incoming().status == 'lobby'
+        && incoming().seq == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 

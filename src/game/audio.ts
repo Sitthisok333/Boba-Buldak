@@ -41,6 +41,7 @@ export class CafeAudioEngine {
   private musicStep = 0;
   private pourActive = false;
   private pourSource: AudioBufferSourceNode | null = null;
+  private pourFilter: BiquadFilterNode | null = null;
   private pourGain: GainNode | null = null;
 
   constructor(musicMuted = false, sfxMuted = false) {
@@ -95,6 +96,7 @@ export class CafeAudioEngine {
   private startMusicLoop(): void {
     if (this.musicTimer !== null) return;
     this.musicTimer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (!this.ctx || this.ctx.state !== 'running' || this.musicMuted) return;
       const now = this.ctx.currentTime;
       const idx = this.musicStep % MUSIC_PATTERN.length;
@@ -268,15 +270,14 @@ export class CafeAudioEngine {
     gain.connect(ctx.destination);
     src.start();
     this.pourSource = src;
+    this.pourFilter = filter;
     this.pourGain = gain;
   }
 
   public updatePourPitch(level: number): void {
-    if (!this.pourActive || !this.ctx) return;
-    if (this.pourGain && this.pourSource) {
-      // subtle tonal bubble modulation handled via safe no-op if filter not cached
-      void level;
-    }
+    if (!this.pourActive || !this.ctx || !this.pourFilter) return;
+    const clamped = Math.max(0, Math.min(1, level));
+    this.pourFilter.frequency.setTargetAtTime(920 + clamped * 1050, this.ctx.currentTime, 0.03);
   }
 
   public stopPour(): void {
@@ -297,6 +298,7 @@ export class CafeAudioEngine {
       }
       this.pourSource = null;
     }
+    this.pourFilter = null;
     this.pourGain = null;
   }
 

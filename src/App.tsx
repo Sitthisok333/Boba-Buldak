@@ -42,6 +42,7 @@ import {
   STICKERS,
   UPGRADES,
   getCompletedStickerSets,
+  getDayDef,
 } from './game/catalog';
 import { renderTitleStorefront } from './game/canvasRenderer';
 import { buildCoopServeUpdate } from './game/coopHelpers';
@@ -82,6 +83,26 @@ function formatClock(sec: number): string {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${r.toString().padStart(2, '0')}`;
+}
+
+function formatCoopError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  const raw = err.message.trim();
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: string };
+      if (typeof parsed.error === 'string') {
+        if (/permission/i.test(parsed.error)) {
+          return 'Permission denied for this Co-op action. Please rejoin or start a fresh room.';
+        }
+        return `${fallback} (${parsed.error.slice(0, 90)})`;
+      }
+    } catch {
+      // Ignore malformed JSON and fall through
+    }
+    return fallback;
+  }
+  return raw || fallback;
 }
 
 export default function App() {
@@ -162,6 +183,15 @@ export default function App() {
     return unsub;
   }, []);
 
+  const clearCoopSessionState = useCallback(() => {
+    engineRef.current?.attachCoopHooks(null);
+    setCoopRoomCode(null);
+    setCoopRole(null);
+    setCoopRoom(null);
+    coopStartedRef.current = false;
+    coopFinishedRef.current = false;
+  }, []);
+
   // Subscribe to live Co-op room document when inside a room
   useEffect(() => {
     if (!authReady || !authUser || !coopRoomCode || !coopRole) return;
@@ -188,6 +218,7 @@ export default function App() {
             role: coopRole,
             roomCode: coopRoomCode,
             myName,
+            difficulty: room.difficulty,
             onHostSync: (patch) => {
               coopSeqRef.current += 1;
               void hostPushRoomSync(coopRoomCode, patch, coopSeqRef.current);
@@ -231,49 +262,73 @@ export default function App() {
           setModal(null);
           setSummary(null);
           setView('playing');
-          engine.startCoopShiftLocal(room.mode, room.day, room.customers);
+          engine.startCoopShiftLocal(room.mode, room.day, room.customers, room.difficulty);
         } else if (room.status === 'playing' && coopStartedRef.current) {
           engine.applyRemoteRoomState(room);
         } else if (room.status === 'finished' && !coopFinishedRef.current && coopStartedRef.current) {
           coopFinishedRef.current = true;
           engine.attachCoopHooks(null);
           engine.quitToTitle();
-          updateSave((prev) => ({
-            ...prev,
-            coins: prev.coins + (room.coinsEarned ?? 0),
-            endlessHighScore:
-              room.mode === 'endless'
-                ? Math.max(prev.endlessHighScore, room.score ?? 0)
-                : prev.endlessHighScore,
-            endlessBestStreak:
-              room.mode === 'endless'
-                ? Math.max(prev.endlessBestStreak, room.bestStreak ?? 0)
-                : prev.endlessBestStreak,
-          }));
+
+          const curSave = saveRef.current;
+          const isEndless = room.mode === 'endless';
+          const scoreVal = room.score ?? 0;
+          const prevStars = curSave.dayStars[room.day] ?? 0;
+          let earnedStars = 0;
+          let newlyUnlockedDay: number | null = null;
+          const isNewHighScore = isEndless && scoreVal > curSave.endlessHighScore;
+
+          if (isEndless) {
+            updateSave((prev) => ({
+              ...prev,
+              coins: prev.coins + (room.coinsEarned ?? 0),
+              endlessHighScore: Math.max(prev.endlessHighScore, scoreVal),
+              endlessBestStreak: Math.max(prev.endlessBestStreak, room.bestStreak ?? 0),
+              endlessTotalServed: prev.endlessTotalServed + (room.servedCustomers ?? 0),
+            }));
+          } else {
+            const def = getDayDef(room.day);
+            earnedStars =
+              scoreVal >= def.starGoals[2] ? 3 : scoreVal >= def.starGoals[1] ? 2 : 1;
+            const nextBestStars = Math.max(prevStars, earnedStars);
+            if (room.day < 15 && room.day + 1 > curSave.highestUnlockedDay) {
+              newlyUnlockedDay = room.day + 1;
+            }
+            updateSave((prev) => ({
+              ...prev,
+              coins: prev.coins + (room.coinsEarned ?? 0),
+              dayStars: { ...prev.dayStars, [room.day]: nextBestStars },
+              highestUnlockedDay: newlyUnlockedDay
+                ? Math.max(prev.highestUnlockedDay, newlyUnlockedDay)
+                : prev.highestUnlockedDay,
+            }));
+            audioRef.current?.starFanfare(earnedStars);
+          }
+
           setSummary({
             mode: room.mode,
             day: room.day,
             difficulty: room.difficulty,
-            starsEarned: room.mode === 'campaign' ? 3 : 0,
-            previousStars: saveRef.current.dayStars[room.day] ?? 0,
+            starsEarned: earnedStars,
+            previousStars: prevStars,
             coinsEarned: room.coinsEarned ?? 0,
             tipsEarned: room.tipsEarned ?? 0,
-            score: room.score ?? 0,
-            isNewHighScore: room.mode === 'endless' && (room.score ?? 0) > saveRef.current.endlessHighScore,
+            score: scoreVal,
+            isNewHighScore,
             servedCustomers: room.servedCustomers ?? 0,
             missedCustomers: room.missedCustomers ?? 0,
             fireIceCount: room.fireIceCount ?? 0,
             sweetSpots: 0,
             bestStreak: room.bestStreak ?? 0,
             mochiServed: room.mochiServed ?? 0,
-            newlyUnlockedDay: null,
+            newlyUnlockedDay,
             newMilestones: [],
           });
           setModal('summary');
         }
       },
       (err) => {
-        setCoopError(err.message);
+        setCoopError(formatCoopError(err, 'Co-op connection interrupted.'));
       }
     );
 
@@ -430,10 +485,7 @@ export default function App() {
   const handleGoogleSignOut = async () => {
     setCoopError(null);
     await signOutGoogle();
-    setCoopRoomCode(null);
-    setCoopRole(null);
-    setCoopRoom(null);
-    engineRef.current?.attachCoopHooks(null);
+    clearCoopSessionState();
   };
 
   const handleCreateCoopRoom = async (mode: GameMode, day: number, difficulty: DifficultyId) => {
@@ -447,7 +499,7 @@ export default function App() {
       setCoopRole('host');
       setCoopRoomCode(code);
     } catch (e) {
-      setCoopError(e instanceof Error ? e.message : 'Could not create room.');
+      setCoopError(formatCoopError(e, 'Could not create room.'));
     } finally {
       setCoopBusy(false);
     }
@@ -464,7 +516,7 @@ export default function App() {
       setCoopRole(res.role);
       setCoopRoomCode(res.roomCode);
     } catch (e) {
-      setCoopError(e instanceof Error ? e.message : 'Could not join room.');
+      setCoopError(formatCoopError(e, 'Could not join room.'));
     } finally {
       setCoopBusy(false);
     }
@@ -476,7 +528,7 @@ export default function App() {
     try {
       await hostUpdateLobbySettings(coopRoomCode, mode, day, difficulty);
     } catch (e) {
-      setCoopError(e instanceof Error ? e.message : 'Could not update settings.');
+      setCoopError(formatCoopError(e, 'Could not update settings.'));
     }
   };
 
@@ -486,16 +538,25 @@ export default function App() {
     setCoopError(null);
     try {
       const r = coopRoomRef.current;
-      // Seed initial customer from the engine so both host and guest start synchronized
       const engine = engineRef.current!;
       const myName = sanitizeDisplayName(authUser);
       coopStartedRef.current = false;
-      engine.startShift(r.mode, r.day, true);
-      const seeded = engine.ensureCoopInitialCustomer();
-      const shiftLeft = engine.getShiftDuration();
-      await hostStartCoopShift(coopRoomCode, myName, r.mode, r.day, r.difficulty, shiftLeft, seeded);
+      const { customers: seeded, shiftDuration } = engine.buildInitialCoopShiftSeed(
+        r.mode,
+        r.day,
+        r.difficulty
+      );
+      await hostStartCoopShift(
+        coopRoomCode,
+        myName,
+        r.mode,
+        r.day,
+        r.difficulty,
+        shiftDuration,
+        seeded
+      );
     } catch (e) {
-      setCoopError(e instanceof Error ? e.message : 'Could not start shift.');
+      setCoopError(formatCoopError(e, 'Could not start shift.'));
     } finally {
       setCoopBusy(false);
     }
@@ -513,13 +574,9 @@ export default function App() {
       } else if (role === 'guest' && coopRoomRef.current?.status === 'lobby') {
         await leaveCoopLobby(code, myName);
       }
-      setCoopRoomCode(null);
-      setCoopRole(null);
-      setCoopRoom(null);
-      coopStartedRef.current = false;
-      engineRef.current?.attachCoopHooks(null);
+      clearCoopSessionState();
     } catch (e) {
-      setCoopError(e instanceof Error ? e.message : 'Could not leave room.');
+      setCoopError(formatCoopError(e, 'Could not leave room.'));
     } finally {
       setCoopBusy(false);
     }
@@ -780,7 +837,7 @@ export default function App() {
                 {coopRoomCode && coopRoom ? (
                   <>
                     <Users className="w-4 h-4 text-[var(--cafe-mint)]" />
-                    Co-op {coopRoomCode}
+                    Co-op {coopRoomCode} · {DIFFICULTIES[coopRoom.difficulty].label}
                   </>
                 ) : activeSnap?.mode === 'endless' ? (
                   <>
@@ -805,7 +862,7 @@ export default function App() {
               <div className="flex items-center gap-3 text-xs font-extrabold tabular-nums whitespace-nowrap">
                 <span className="flex items-center gap-1">
                   <Coins className="w-3.5 h-3.5 text-[#D99B52]" />
-                  {save.coins + (activeSnap?.coinsEarned ?? 0)}
+                  {save.coins + (activeSnap?.isPlaying ? activeSnap.coinsEarned : 0)}
                 </span>
                 <span>Score {activeSnap?.score ?? 0}</span>
                 <span className="hidden md:inline">Streak {activeSnap?.streak ?? 0}</span>
@@ -936,6 +993,7 @@ export default function App() {
         <PauseModal
           save={save}
           isEndless={activeSnap?.mode === 'endless' || Boolean(coopRoomCode)}
+          isCoop={Boolean(coopRoomCode)}
           onResume={() => {
             setModal(null);
             engineRef.current?.setPaused(false);
@@ -954,12 +1012,8 @@ export default function App() {
             if (coopRoomCode && authUser) {
               void finishCoopShift(coopRoomCode, sanitizeDisplayName(authUser));
             }
-            engineRef.current?.attachCoopHooks(null);
             engineRef.current?.quitToTitle();
-            setCoopRoomCode(null);
-            setCoopRole(null);
-            setCoopRoom(null);
-            coopStartedRef.current = false;
+            clearCoopSessionState();
             setModal(null);
             setView('title');
           }}
@@ -976,11 +1030,13 @@ export default function App() {
           onReplay={() => startShift(summary.mode, summary.day)}
           onOpenShop={() => {
             engineRef.current?.quitToTitle();
+            clearCoopSessionState();
             setView('title');
             setModal('shop');
           }}
           onTitle={() => {
             engineRef.current?.quitToTitle();
+            clearCoopSessionState();
             setModal(null);
             setView('title');
           }}

@@ -26,6 +26,7 @@ import type {
   BobaStationState,
   BuldakStationState,
   Customer,
+  DifficultyId,
   EngineSnapshot,
   FryerBasketState,
   GameMode,
@@ -47,12 +48,13 @@ export interface CoopEngineHooks {
   role: CoopRole;
   roomCode: string;
   myName: string;
+  difficulty: DifficultyId;
   onHostSync: (patch: {
     shiftTimeLeft: number;
     happyHourActive: boolean;
     customers: Customer[];
     missedCustomers: number;
-    streak: number;
+    streakReset?: boolean;
     lastEvent?: CoopLastEvent;
   }) => void;
   onTrayAdd: (item: TrayItem) => void;
@@ -334,9 +336,16 @@ export class BobaBuldakEngine {
     return this.shiftDuration;
   }
 
+  private getEffectiveDifficulty(): DifficultyId {
+    return this.coopHooks?.difficulty ?? this.getSave().difficulty;
+  }
+
   public applyRemoteRoomState(room: CoopRoomDoc): void {
     if (!this.isPlaying || !this.coopHooks) return;
     const isGuest = this.coopHooks.role === 'guest';
+
+    // Keep room difficulty synced in hooks
+    this.coopHooks.difficulty = room.difficulty;
 
     // Always sync shared scoreboard & shared tray for BOTH host and guest!
     this.tray = (room.tray ?? []).map((t) => ({ ...t }));
@@ -356,16 +365,48 @@ export class BobaBuldakEngine {
     }
 
     // Reconcile customers smoothly while keeping local blink/entering animation alive
-    if (isGuest || room.lastEvent?.kind === 'serve' || room.lastEvent?.kind === 'fire_ice' || room.lastEvent?.kind === 'vip') {
+    const remoteCustomers = room.customers ?? [];
+    if (isGuest) {
       const localMap = new Map(this.customers.map((c) => [c.id, c]));
-      this.customers = (room.customers ?? []).map((rc) => {
+      this.customers = remoteCustomers.map((rc) => {
         const local = localMap.get(rc.id);
         return {
           ...rc,
           entering: local ? local.entering : 0.25,
           blinkTimer: local ? local.blinkTimer : 2.0,
           isBlinking: local ? local.isBlinking : false,
-          leaveTimer: local && rc.leaving !== 'none' ? local.leaveTimer : rc.leaveTimer ?? 0,
+          leaveTimer:
+            local && local.leaving === rc.leaving && rc.leaving !== 'none'
+              ? local.leaveTimer
+              : rc.leaveTimer ?? 0,
+        };
+      });
+    } else {
+      // Host keeps newly spawned local customers while absorbing Guest serves unconditionally
+      const remoteMap = new Map(remoteCustomers.map((rc) => [rc.id, rc]));
+      this.customers = this.customers.map((lc) => {
+        const rc = remoteMap.get(lc.id);
+        if (!rc) return lc;
+        const mergedOrders = lc.orders.map((lo) => {
+          const ro = rc.orders.find((o) => o.id === lo.id);
+          return ro && ro.served ? ro : lo;
+        });
+        const newlyHappy = rc.leaving === 'happy' && lc.leaving !== 'happy';
+        const newlyServed =
+          mergedOrders.filter((o) => o.served).length > lc.orders.filter((o) => o.served).length;
+        return {
+          ...lc,
+          orders: mergedOrders,
+          leaving: rc.leaving === 'happy' ? 'happy' : lc.leaving,
+          leaveTimer: newlyHappy ? (rc.leaveTimer ?? 0) : lc.leaveTimer,
+          patience: newlyServed ? Math.max(lc.patience, rc.patience) : lc.patience,
+          noteText: rc.noteText ?? lc.noteText,
+          noteTimer: rc.noteTimer > lc.noteTimer ? rc.noteTimer : lc.noteTimer,
+          spicyTimer: Math.max(lc.spicyTimer, rc.spicyTimer),
+          happyTimer: Math.max(lc.happyTimer, rc.happyTimer),
+          fireIceAwarded: lc.fireIceAwarded || rc.fireIceAwarded,
+          lastServedKind: rc.lastServedKind ?? lc.lastServedKind,
+          lastServedAt: rc.lastServedAt ?? lc.lastServedAt,
         };
       });
     }
@@ -397,6 +438,12 @@ export class BobaBuldakEngine {
         this.burstCelebration(x, 134, '#75BC88', 9);
         this.spawnPopup(x, 118, ev.text, '#4B342B', ev.subText ?? undefined);
       } else if (ev.kind === 'happy_hour') {
+        if (isGuest) {
+          this.bannerText = 'HAPPY HOUR: 2X FIRE & ICE!';
+          this.bannerSub = 'Combo hot Buldak + cold Milktea for double bonus tips!';
+          this.bannerTimer = 4.2;
+          this.happyHourLeft = HAPPY_HOUR_DURATION_SEC;
+        }
         this.audio.fireIceChord();
         this.burstCelebration(this.canvasW / 2, this.canvasH * 0.38, '#F4C44E', 22);
       } else if (ev.kind === 'tray_add') {
@@ -407,15 +454,75 @@ export class BobaBuldakEngine {
     this.emitSnapshot();
   }
 
-  public startCoopShiftLocal(mode: GameMode, day: number, initialCustomers?: Customer[]): void {
+  public startCoopShiftLocal(
+    mode: GameMode,
+    day: number,
+    initialCustomers?: Customer[],
+    difficulty?: DifficultyId
+  ): void {
+    if (this.coopHooks && difficulty) {
+      this.coopHooks.difficulty = difficulty;
+    }
     this.startShift(mode, day, true, initialCustomers);
   }
 
-  public ensureCoopInitialCustomer(): Customer[] {
-    if (this.customers.length === 0) {
-      this.spawnCustomer();
-    }
-    return this.getCustomersCopy();
+  /** Builds initial Co-op customer & shift duration without starting engine simulation prematurely. */
+  public buildInitialCoopShiftSeed(
+    mode: GameMode,
+    day: number,
+    difficulty: DifficultyId
+  ): { customers: Customer[]; shiftDuration: number } {
+    const effDay = mode === 'endless' ? 15 : Math.max(1, Math.min(15, day));
+    const dayDef = getDayDef(effDay);
+    const shiftDuration = mode === 'endless' ? 99999 : dayDef.durationSec;
+
+    const wantGirl = true;
+    const pool = REGULAR_CHARACTERS.filter((c) => c.gender === (wantGirl ? 'girl' : 'boy'));
+    const profile = pool[Math.floor(Math.random() * pool.length)];
+    const shade = YELLOW_SHADES[Math.floor(Math.random() * YELLOW_SHADES.length)];
+    const diff = DIFFICULTIES[difficulty];
+
+    const savedMode = this.mode;
+    this.mode = mode;
+    const orders = this.generateOrder(
+      effDay,
+      false,
+      mode === 'endless' ? 0.65 : dayDef.multiItemChance
+    );
+    this.mode = savedMode;
+
+    const basePatience = mode === 'endless' ? 88 : dayDef.basePatienceSec;
+    const extraItemBonus = Math.max(0, orders.length - 1) * 24;
+    const totalPatience = Math.round((basePatience + extraItemBonus) * diff.patienceMult);
+
+    const customer: Customer = {
+      id: this.nextId('cust'),
+      slotIndex: Math.floor(Math.random() * 4),
+      characterId: profile.id,
+      name: profile.name,
+      gender: profile.gender,
+      outfitShade: shade.main,
+      outfitShadeDark: shade.dark,
+      hairColor: profile.hairColor,
+      orders,
+      patience: totalPatience,
+      maxPatience: totalPatience,
+      spawnTime: 0,
+      entering: 0,
+      leaving: 'none',
+      leaveTimer: 0,
+      blinkTimer: 2.2,
+      isBlinking: false,
+      spicyTimer: 0,
+      happyTimer: 0,
+      noteText: null,
+      noteTimer: 0,
+      lastServedKind: null,
+      lastServedAt: null,
+      fireIceAwarded: false,
+    };
+
+    return { customers: [customer], shiftDuration };
   }
 
   public startShift(
@@ -453,12 +560,13 @@ export class BobaBuldakEngine {
     this.mochiServed = 0;
     this.newMilestonesThisShift = [];
 
+    const effDiff = DIFFICULTIES[this.getEffectiveDifficulty()];
     this.bannerText = mode === 'endless' ? 'Endless Cozy Rush!' : `Day ${this.day}: ${dayDef.title}`;
     this.bannerSub =
       mode === 'endless'
-        ? DIFFICULTIES[this.getSave().difficulty].noEndlessDecay
+        ? effDiff.noEndlessDecay
           ? 'Cozy mode · Zero patience decay · Pause anytime to save'
-          : `${DIFFICULTIES[this.getSave().difficulty].label} · Pause anytime to finish & save`
+          : `${effDiff.label} · Pause anytime to finish & save`
         : dayDef.unlocks.length > 0 && this.day > 1
         ? `New: ${dayDef.unlocks.join(' · ')}`
         : 'Serve orders to earn 3 cozy stars!';
@@ -589,9 +697,11 @@ export class BobaBuldakEngine {
 
   private fixedUpdate(dt: number): void {
     const save = this.getSave();
-    const diff = DIFFICULTIES[save.difficulty];
+    const diff = DIFFICULTIES[this.getEffectiveDifficulty()];
     const dayDef = getDayDef(this.day);
     let dirty = false;
+    let hostHappyHourEvent = false;
+    let hostSyncUrgent = false;
 
     this.shiftElapsed += dt;
 
@@ -604,24 +714,35 @@ export class BobaBuldakEngine {
       this.shiftTimeLeft = Math.max(0, this.shiftTimeLeft - dt);
       if (this.shiftTimeLeft <= 0) {
         if (isCoopHost && this.coopHooks) {
+          // Stop local simulation and trigger authoritative Firestore 'finished' transition once
+          this.isPlaying = false;
+          this.isPaused = false;
+          this.boba.pourHolding = false;
+          this.audio.stopPour();
           this.coopHooks.onShiftFinish();
+          this.emitSnapshot();
+          return;
         }
         this.endShift();
         return;
       }
     }
 
-    // Happy Hour mid-shift event on Day 3+ and Endless Mode
-    if (this.mode === 'campaign' && dayDef.happyHour && !this.happyHourTriggered) {
+    // Happy Hour mid-shift event on Day 3+ and Endless Mode (Host authoritative in Co-op)
+    if (!isCoopGuest && this.mode === 'campaign' && dayDef.happyHour && !this.happyHourTriggered) {
       if (this.shiftElapsed >= dayDef.durationSec * 0.45) {
         this.triggerHappyHour();
         dirty = true;
+        hostSyncUrgent = true;
+        hostHappyHourEvent = true;
       }
-    } else if (this.mode === 'endless' && !this.happyHourActive) {
+    } else if (!isCoopGuest && this.mode === 'endless' && !this.happyHourActive) {
       if (this.shiftElapsed >= this.nextEndlessHappyHour) {
         this.triggerHappyHour();
         this.nextEndlessHappyHour = this.shiftElapsed + 65;
         dirty = true;
+        hostSyncUrgent = true;
+        hostHappyHourEvent = true;
       }
     }
 
@@ -631,6 +752,7 @@ export class BobaBuldakEngine {
         this.happyHourActive = false;
         this.happyHourLeft = 0;
         dirty = true;
+        hostSyncUrgent = true;
       }
     }
 
@@ -673,7 +795,7 @@ export class BobaBuldakEngine {
     // Customer spawner (Host authoritative in Co-op!)
     const maxConcurrent = this.mode === 'endless' ? 4 : dayDef.maxConcurrent;
     const activeCustomers = this.customers.filter((c) => c.leaving === 'none');
-    let hostSyncUrgent = false;
+    let hostStreakReset = false;
     if (!isCoopGuest && activeCustomers.length < maxConcurrent) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -721,6 +843,7 @@ export class BobaBuldakEngine {
           this.spawnPopup(this.getCustomerScreenX(c), 110, 'Maybe next time…', '#EC4C3B');
           dirty = true;
           hostSyncUrgent = true;
+          hostStreakReset = true;
         }
       }
     }
@@ -736,12 +859,21 @@ export class BobaBuldakEngine {
       this.coopSyncTimer += dt;
       if (hostSyncUrgent || this.coopSyncTimer >= 2.5) {
         this.coopSyncTimer = 0;
+        const ev: CoopLastEvent | undefined = hostHappyHourEvent
+          ? {
+              id: `ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'happy_hour',
+              text: 'HAPPY HOUR: 2X FIRE & ICE!',
+              byName: this.coopHooks.myName,
+            }
+          : undefined;
         this.coopHooks.onHostSync({
           shiftTimeLeft: this.shiftTimeLeft,
           happyHourActive: this.happyHourActive,
           customers: this.getCustomersCopy(),
           missedCustomers: this.missedCustomers,
-          streak: this.streak,
+          ...(hostStreakReset ? { streakReset: true } : {}),
+          ...(ev ? { lastEvent: ev } : {}),
         });
       }
     }
@@ -881,8 +1013,7 @@ export class BobaBuldakEngine {
 
     const shade = YELLOW_SHADES[Math.floor(Math.random() * YELLOW_SHADES.length)];
     const dayDef = getDayDef(this.day);
-    const save = this.getSave();
-    const diff = DIFFICULTIES[save.difficulty];
+    const diff = DIFFICULTIES[this.getEffectiveDifficulty()];
     const effDay = this.getEffectiveDay();
 
     // Generate 1–3 cozy order items based on day progression
@@ -1112,7 +1243,7 @@ export class BobaBuldakEngine {
     }
 
     const trayItem: TrayItem = {
-      id: this.nextId(`tray_${this.coopHooks?.role ?? 's'}`),
+      id: `${this.nextId(`tray_${this.coopHooks?.role ?? 's'}`)}_${Math.random().toString(36).slice(2, 5)}`,
       recipe: {
         kind: 'boba',
         tea: this.boba.tea,
@@ -1206,7 +1337,7 @@ export class BobaBuldakEngine {
     }
 
     const trayItem: TrayItem = {
-      id: this.nextId(`tray_${this.coopHooks?.role ?? 's'}`),
+      id: `${this.nextId(`tray_${this.coopHooks?.role ?? 's'}`)}_${Math.random().toString(36).slice(2, 5)}`,
       recipe: {
         kind: 'buldak',
         sauce: this.buldak.sauce,
@@ -1268,7 +1399,7 @@ export class BobaBuldakEngine {
     }
 
     const trayItem: TrayItem = {
-      id: this.nextId(`tray_${this.coopHooks?.role ?? 's'}`),
+      id: `${this.nextId(`tray_${this.coopHooks?.role ?? 's'}`)}_${Math.random().toString(36).slice(2, 5)}`,
       recipe: { kind: 'snack', snack: b.snack },
       qualityBonus: true,
       createdAt: this.shiftElapsed,
@@ -1670,7 +1801,8 @@ export class BobaBuldakEngine {
   private renderCanvasFrame(): void {
     if (!this.ctx) return;
     const save = this.getSave();
-    const isEndlessCozy = this.mode === 'endless' && DIFFICULTIES[save.difficulty].noEndlessDecay;
+    const isEndlessCozy =
+      this.mode === 'endless' && DIFFICULTIES[this.getEffectiveDifficulty()].noEndlessDecay;
     this.hitBoxes = renderCafeScene(this.ctx, this.canvasW, this.canvasH, {
       time: this.elapsedRealTime,
       nightMode: save.nightMode,
@@ -1691,7 +1823,7 @@ export class BobaBuldakEngine {
       isPaused: this.isPaused,
       mode: this.mode,
       day: this.day,
-      difficulty: this.getSave().difficulty,
+      difficulty: this.getEffectiveDifficulty(),
       shiftTimeLeft: this.shiftTimeLeft,
       shiftElapsed: this.shiftElapsed,
       shiftDuration: this.shiftDuration,

@@ -692,6 +692,7 @@ export function MilestonesModal({
 export function PauseModal({
   save,
   isEndless,
+  isCoop = false,
   onResume,
   onRestart,
   onFinishSaveEndless,
@@ -702,6 +703,7 @@ export function PauseModal({
 }: {
   save: SaveData;
   isEndless: boolean;
+  isCoop?: boolean;
   onResume: () => void;
   onRestart: () => void;
   onFinishSaveEndless: () => void;
@@ -764,13 +766,15 @@ export function PauseModal({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onRestart}
-          className="cafe-btn w-full py-2 rounded-2xl text-sm font-bold bg-[var(--cafe-chip)] flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" /> Restart Shift
-        </button>
+        {!isCoop && (
+          <button
+            type="button"
+            onClick={onRestart}
+            className="cafe-btn w-full py-2 rounded-2xl text-sm font-bold bg-[var(--cafe-chip)] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" /> Restart Shift
+          </button>
+        )}
 
         <button
           type="button"
